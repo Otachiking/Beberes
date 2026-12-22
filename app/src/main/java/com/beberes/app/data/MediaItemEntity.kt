@@ -31,6 +31,7 @@ data class MediaItemEntity(
 )
 
 data class TypeStat(val type: String, val count: Int, val totalSize: Long)
+data class CountSize(val count: Int, val totalSize: Long)
 data class FolderStat(val folder: String, val count: Int, val totalSize: Long)
 
 @Dao
@@ -40,6 +41,16 @@ interface MediaDao {
 
     @Query("SELECT folder, COUNT(*) AS count, COALESCE(SUM(size),0) AS totalSize FROM media_item GROUP BY folder ORDER BY totalSize DESC LIMIT :limit")
     suspend fun topFolders(limit: Int): List<FolderStat>
+
+    @Query(
+        "SELECT COUNT(*) AS count, COALESCE(SUM(size),0) AS totalSize FROM media_item " +
+            "WHERE type IN (:types) AND folder LIKE :folderLike AND size >= :minSize " +
+            "AND dateTaken >= :from AND dateTaken < :to"
+    )
+    suspend fun groupStat(types: List<String>, folderLike: String, minSize: Long, from: Long, to: Long): CountSize
+
+    @androidx.room.RawQuery
+    suspend fun items(query: androidx.sqlite.db.SupportSQLiteQuery): List<MediaItemEntity>
 
     @Query("DELETE FROM media_item")
     suspend fun clear()

@@ -52,6 +52,9 @@ interface MediaDao {
     @androidx.room.RawQuery
     suspend fun items(query: androidx.sqlite.db.SupportSQLiteQuery): List<MediaItemEntity>
 
+    @Query("DELETE FROM media_item WHERE id IN (:ids)")
+    suspend fun deleteByIds(ids: List<Long>)
+
     @Query("DELETE FROM media_item")
     suspend fun clear()
 

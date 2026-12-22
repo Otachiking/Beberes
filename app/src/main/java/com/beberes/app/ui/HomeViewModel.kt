@@ -6,11 +6,13 @@ import androidx.lifecycle.viewModelScope
 import com.beberes.app.data.AppDatabase
 import com.beberes.app.data.MediaItemEntity
 import com.beberes.app.data.MediaScanner
+import com.beberes.app.data.Stats
 import com.beberes.app.data.buildItemsQuery
 import com.beberes.app.domain.DefaultGroups
 import com.beberes.app.domain.GroupSpec
 import com.beberes.app.domain.SortField
 import com.beberes.app.domain.TimeFilter
+import com.beberes.app.domain.formatSize
 import com.beberes.app.domain.range
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -30,37 +32,51 @@ data class DetailState(
     val items: List<MediaItemEntity> = emptyList(),
     val matchCount: Int = 0,
     val matchSize: Long = 0,
-)
+    val selected: Set<Long> = emptySet(),
+) {
+    val selectedItems get() = items.filter { it.id in selected }
+}
 
 data class HomeState(
     val scanning: Boolean = false,
     val cards: List<GroupCard> = emptyList(),
     val detail: DetailState? = null,
+    val todayCount: Int = 0,
+    val totalItems: Int = 0,
+    val totalBytes: Long = 0,
+    val message: String? = null,
+    val canUndo: Boolean = false,
 )
 
 class HomeViewModel(app: Application) : AndroidViewModel(app) {
     private val dao = AppDatabase.get(app).mediaDao()
     private val scanner = MediaScanner(app)
+    private val stats = Stats(app)
+    private var lastTrashed: List<MediaItemEntity> = emptyList()
 
     private val _state = MutableStateFlow(HomeState())
     val state: StateFlow<HomeState> = _state.asStateFlow()
 
     init { loadCards() }
 
-    private fun loadCards() = viewModelScope.launch {
+    private suspend fun refreshCards() {
         val cards = DefaultGroups.map { g ->
             val s = dao.groupStat(g.types, g.folderLike, g.minSize, 0L, Long.MAX_VALUE)
             GroupCard(g, s.count, s.totalSize)
-        }.filter { it.count > 0 }
-            .sortedByDescending { it.totalSize }
-        _state.update { it.copy(cards = cards) }
+        }.filter { it.count > 0 }.sortedByDescending { it.totalSize }
+        _state.update {
+            it.copy(cards = cards, todayCount = stats.today, totalItems = stats.totalItems, totalBytes = stats.totalBytes)
+        }
     }
+
+    private fun loadCards() = viewModelScope.launch { refreshCards() }
 
     fun scan() = viewModelScope.launch {
         _state.update { it.copy(scanning = true) }
         dao.replaceAll(scanner.scan())
         _state.update { it.copy(scanning = false) }
-        loadCards()
+        refreshCards()
+        _state.value.detail?.let { reload(it) }
     }
 
     fun open(spec: GroupSpec) = reload(DetailState(spec))
@@ -69,12 +85,43 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
     fun setTime(t: TimeFilter) = change { it.copy(time = t) }
     fun setBatch(b: Int?) = change { it.copy(batch = b) }
     fun setSort(s: SortField) = change {
-        // Ketuk field yang sama membalik arah; field baru mulai dari terbesar/terbaru dulu.
         if (it.sort == s) it.copy(ascending = !it.ascending) else it.copy(sort = s, ascending = s == SortField.NAME)
     }
 
+    fun toggleSelect(id: Long) = selection { if (id in it) it - id else it + id }
+    fun selectAllShown() = selection { _ -> _state.value.detail?.items?.map { it.id }?.toSet() ?: emptySet() }
+    fun clearSelection() = selection { emptySet() }
+
+    private fun selection(f: (Set<Long>) -> Set<Long>) = _state.update { s ->
+        s.copy(detail = s.detail?.let { it.copy(selected = f(it.selected)) })
+    }
+
+    /** Dipanggil setelah user menyetujui dialog Trash dari sistem. */
+    fun onTrashed(items: List<MediaItemEntity>) = viewModelScope.launch {
+        dao.deleteByIds(items.map { it.id })
+        stats.record(items)
+        lastTrashed = items
+        _state.update {
+            it.copy(message = "${items.size} item (${formatSize(items.sumOf { i -> i.size })}) dipindah ke Trash", canUndo = true)
+        }
+        refreshCards()
+        _state.value.detail?.let { reload(it.copy(selected = emptySet())) }
+    }
+
+    fun lastTrashedItems() = lastTrashed
+
+    /** Dipanggil setelah user menyetujui restore dari Trash. */
+    fun onRestored() {
+        stats.undo(lastTrashed)
+        lastTrashed = emptyList()
+        _state.update { it.copy(message = "Dikembalikan dari Trash", canUndo = false) }
+        scan()
+    }
+
+    fun dismissMessage() = _state.update { it.copy(message = null, canUndo = false) }
+
     private fun change(f: (DetailState) -> DetailState) {
-        _state.value.detail?.let { reload(f(it)) }
+        _state.value.detail?.let { reload(f(it).copy(selected = emptySet())) }
     }
 
     private fun reload(d: DetailState) = viewModelScope.launch {

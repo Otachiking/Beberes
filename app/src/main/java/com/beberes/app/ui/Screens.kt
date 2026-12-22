@@ -2,7 +2,10 @@ package com.beberes.app.ui
 
 import android.net.Uri
 import android.util.Size
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,6 +22,7 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
@@ -29,6 +33,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
@@ -43,12 +48,33 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 @Composable
+fun MessageBanner(message: String?, canUndo: Boolean, onUndo: () -> Unit, onDismiss: () -> Unit) {
+    if (message == null) return
+    Row(
+        Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.inverseSurface).padding(horizontal = 16.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(message, color = MaterialTheme.colorScheme.inverseOnSurface, modifier = Modifier.weight(1f))
+        if (canUndo) TextButton(onClick = onUndo) { Text("UNDO") }
+        TextButton(onClick = onDismiss) { Text("OK") }
+    }
+}
+
+@Composable
 fun HomeContent(state: HomeState, granted: Boolean, onScan: () -> Unit, onOpen: (GroupCard) -> Unit) {
     LazyColumn(
         Modifier.fillMaxSize().padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item { Text("Beberes", style = MaterialTheme.typography.headlineMedium) }
+        item {
+            Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(16.dp)) {
+                    Text("Hari ini: ${state.todayCount} item dibereskan", style = MaterialTheme.typography.titleMedium)
+                    Text("Total: ${state.totalItems} item, ${formatSize(state.totalBytes)} dibebaskan")
+                }
+            }
+        }
         item {
             Button(onClick = onScan, enabled = !state.scanning) {
                 Text(if (state.scanning) "Scanning..." else if (granted) "Scan ulang" else "Beri izin & scan")
@@ -75,35 +101,62 @@ fun HomeContent(state: HomeState, granted: Boolean, onScan: () -> Unit, onOpen: 
     }
 }
 
+class DetailActions(
+    val onBack: () -> Unit,
+    val onTime: (TimeFilter) -> Unit,
+    val onBatch: (Int?) -> Unit,
+    val onSort: (SortField) -> Unit,
+    val onPreview: (MediaItemEntity) -> Unit,
+    val onToggle: (Long) -> Unit,
+    val onSelectAll: () -> Unit,
+    val onClear: () -> Unit,
+    val onTrash: () -> Unit,
+)
+
 @Composable
-fun DetailContent(
-    d: DetailState,
-    onBack: () -> Unit,
-    onTime: (TimeFilter) -> Unit,
-    onBatch: (Int?) -> Unit,
-    onSort: (SortField) -> Unit,
-) {
-    LazyVerticalGrid(
-        columns = GridCells.Fixed(3),
-        modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        item(span = { GridItemSpan(maxLineSpan) }) {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                TextButton(onClick = onBack) { Text("< Kembali") }
-                Text(d.spec.title, style = MaterialTheme.typography.headlineSmall)
-                Text("Menampilkan ${d.items.size} dari ${d.matchCount} item (${formatSize(d.matchSize)})")
-                ChipRow(TimeFilter.entries, d.time, { it.label }, onTime)
-                ChipRow(BatchOptions, d.batch, { it?.let { n -> "Top $n" } ?: "Semua" }, onBatch)
-                ChipRow(
-                    SortField.entries, d.sort,
-                    { s -> s.label + if (s == d.sort) (if (d.ascending) " ↑" else " ↓") else "" },
-                    onSort,
-                )
+fun DetailContent(d: DetailState, a: DetailActions) {
+    Column(Modifier.fillMaxSize()) {
+        LazyVerticalGrid(
+            columns = GridCells.Fixed(3),
+            modifier = Modifier.weight(1f).padding(horizontal = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            item(span = { GridItemSpan(maxLineSpan) }) {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    TextButton(onClick = a.onBack) { Text("< Kembali") }
+                    Text(d.spec.title, style = MaterialTheme.typography.headlineSmall)
+                    Text("Menampilkan ${d.items.size} dari ${d.matchCount} item (${formatSize(d.matchSize)})")
+                    Text("Ketuk = preview, tahan = pilih", style = MaterialTheme.typography.bodySmall)
+                    ChipRow(TimeFilter.entries, d.time, { it.label }, a.onTime)
+                    ChipRow(BatchOptions, d.batch, { it?.let { n -> "Top $n" } ?: "Semua" }, a.onBatch)
+                    ChipRow(
+                        SortField.entries, d.sort,
+                        { s -> s.label + if (s == d.sort) (if (d.ascending) " ↑" else " ↓") else "" },
+                        a.onSort,
+                    )
+                }
+            }
+            items(d.items, key = { it.id }) { item ->
+                Thumb(item, item.id in d.selected, d.selected.isNotEmpty(), a.onPreview, a.onToggle)
             }
         }
-        items(d.items, key = { it.id }) { Thumb(it) }
+        if (d.selected.isNotEmpty()) {
+            val sel = d.selectedItems
+            Row(
+                Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceVariant).padding(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                TextButton(onClick = a.onClear) { Text("Batal") }
+                TextButton(onClick = a.onSelectAll) { Text("Pilih semua") }
+                Button(
+                    onClick = a.onTrash,
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
+                    modifier = Modifier.weight(1f),
+                ) { Text("Trash ${sel.size} (${formatSize(sel.sumOf { it.size })})") }
+            }
+        }
     }
 }
 
@@ -116,8 +169,15 @@ private fun <T> ChipRow(options: List<T>, selected: T, label: (T) -> String, onS
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun Thumb(item: MediaItemEntity) {
+private fun Thumb(
+    item: MediaItemEntity,
+    selected: Boolean,
+    selectionMode: Boolean,
+    onPreview: (MediaItemEntity) -> Unit,
+    onToggle: (Long) -> Unit,
+) {
     val context = LocalContext.current
     val bmp by produceState<ImageBitmap?>(null, item.uri) {
         value = withContext(Dispatchers.IO) {
@@ -126,14 +186,23 @@ private fun Thumb(item: MediaItemEntity) {
             }.getOrNull()
         }
     }
-    Box(Modifier.fillMaxWidth().aspectRatio(1f), contentAlignment = Alignment.Center) {
+    Box(
+        Modifier.fillMaxWidth().aspectRatio(1f).combinedClickable(
+            onClick = { if (selectionMode) onToggle(item.id) else onPreview(item) },
+            onLongClick = { onToggle(item.id) },
+        ),
+        contentAlignment = Alignment.Center,
+    ) {
         bmp?.let {
             Image(it, item.name, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
         } ?: Text(item.type, style = MaterialTheme.typography.labelSmall)
+        if (selected) Box(Modifier.fillMaxSize().background(Color(0x886650A4)))
+        if (selected) Text("✓", color = Color.White, style = MaterialTheme.typography.headlineMedium)
         Text(
             formatSize(item.size),
             style = MaterialTheme.typography.labelSmall,
-            modifier = Modifier.align(Alignment.BottomEnd),
+            color = Color.White,
+            modifier = Modifier.align(Alignment.BottomEnd).background(Color(0x99000000)).padding(horizontal = 2.dp),
         )
     }
 }

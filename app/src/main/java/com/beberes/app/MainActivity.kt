@@ -1,15 +1,23 @@
 package com.beberes.app
 
 import android.Manifest
+import android.app.Activity
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Bundle
+import android.provider.MediaStore
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
+import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.collectAsState
@@ -19,18 +27,29 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.core.content.ContextCompat
+import com.beberes.app.data.MediaItemEntity
+import com.beberes.app.ui.DetailActions
 import com.beberes.app.ui.DetailContent
 import com.beberes.app.ui.HomeContent
 import com.beberes.app.ui.HomeViewModel
+import com.beberes.app.ui.MessageBanner
 
 class MainActivity : ComponentActivity() {
     private val vm: HomeViewModel by viewModels()
+    private var pending: List<MediaItemEntity> = emptyList()
 
     private val permissions = arrayOf(
         Manifest.permission.READ_MEDIA_IMAGES,
         Manifest.permission.READ_MEDIA_VIDEO,
         Manifest.permission.READ_MEDIA_AUDIO,
     )
+
+    private val trashLauncher = registerForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) {
+        if (it.resultCode == Activity.RESULT_OK) vm.onTrashed(pending)
+    }
+    private val restoreLauncher = registerForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) {
+        if (it.resultCode == Activity.RESULT_OK) vm.onRestored()
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -39,24 +58,61 @@ class MainActivity : ComponentActivity() {
                 Surface(Modifier.fillMaxSize()) {
                     val state by vm.state.collectAsState()
                     var granted by remember { mutableStateOf(hasPermission()) }
-                    val launcher = rememberLauncherForActivityResult(
+                    val permLauncher = rememberLauncherForActivityResult(
                         ActivityResultContracts.RequestMultiplePermissions()
                     ) { granted = hasPermission(); if (granted) vm.scan() }
 
                     val detail = state.detail
-                    BackHandler(enabled = detail != null) { vm.close() }
-                    if (detail == null) {
-                        HomeContent(
-                            state, granted,
-                            onScan = { if (granted) vm.scan() else launcher.launch(permissions) },
-                            onOpen = { vm.open(it.spec) },
-                        )
-                    } else {
-                        DetailContent(detail, vm::close, vm::setTime, vm::setBatch, vm::setSort)
+                    BackHandler(enabled = detail != null) {
+                        if (detail!!.selected.isNotEmpty()) vm.clearSelection() else vm.close()
+                    }
+                    Column(Modifier.fillMaxSize().statusBarsPadding()) {
+                        MessageBanner(state.message, state.canUndo, ::undo, vm::dismissMessage)
+                        Column(Modifier.weight(1f)) {
+                            if (detail == null) {
+                                HomeContent(
+                                    state, granted,
+                                    onScan = { if (granted) vm.scan() else permLauncher.launch(permissions) },
+                                    onOpen = { vm.open(it.spec) },
+                                )
+                            } else {
+                                DetailContent(
+                                    detail,
+                                    DetailActions(
+                                        onBack = vm::close, onTime = vm::setTime, onBatch = vm::setBatch,
+                                        onSort = vm::setSort, onPreview = ::preview, onToggle = vm::toggleSelect,
+                                        onSelectAll = vm::selectAllShown, onClear = vm::clearSelection,
+                                        onTrash = { trash(detail.selectedItems) },
+                                    ),
+                                )
+                            }
+                        }
                     }
                 }
             }
         }
+    }
+
+    private fun preview(item: MediaItemEntity) {
+        val intent = Intent(Intent.ACTION_VIEW).setDataAndType(Uri.parse(item.uri), item.mime)
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        runCatching { startActivity(intent) }
+            .onFailure { Toast.makeText(this, "Tidak ada aplikasi untuk membuka file ini", Toast.LENGTH_SHORT).show() }
+    }
+
+    /** Dialog konfirmasi sistem muncul sekali untuk seluruh batch. */
+    private fun trash(items: List<MediaItemEntity>) {
+        if (items.isEmpty()) return
+        pending = items
+        val pi = MediaStore.createTrashRequest(contentResolver, items.map { Uri.parse(it.uri) }, true)
+        trashLauncher.launch(IntentSenderRequest.Builder(pi.intentSender).build())
+    }
+
+    private fun undo() {
+        val items = vm.lastTrashedItems()
+        if (items.isEmpty()) return
+        val pi = MediaStore.createTrashRequest(contentResolver, items.map { Uri.parse(it.uri) }, false)
+        restoreLauncher.launch(IntentSenderRequest.Builder(pi.intentSender).build())
     }
 
     private fun hasPermission() = permissions.all {

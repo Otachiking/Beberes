@@ -1,0 +1,19 @@
+# Beberes
+
+Aplikasi Android untuk beres-beres foto, video, dan audio lewat **Kartu Keputusan** (grouping), bukan list mentah. On-device, tanpa iklan, hapus selalu lewat Trash.
+
+Dokumen: [docs/DECISIONS.md](docs/DECISIONS.md), [docs/MVP_SPEC.md](docs/MVP_SPEC.md).
+
+## Build
+Syarat: JDK 17, Android SDK (platform 34, build-tools 34).
+
+```
+.\gradlew.bat testDebugUnitTest
+.\gradlew.bat assembleDebug      # app/build/outputs/apk/debug
+.\gradlew.bat assembleRelease    # APK kecil (R8), ±1.5 MB
+adb install -r app\build\outputs\apk\debug\app-debug.apk
+```
+`local.properties` (berisi `sdk.dir`) dibuat sendiri dan tidak di-commit.
+
+## Status
+Scaffold awal: izin media, scan MediaStore ke Room, Home menampilkan statistik per tipe dan folder terbesar.

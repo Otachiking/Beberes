@@ -1,0 +1,37 @@
+# Beberes — To-Do & Roadmap
+
+Satu tempat buat mantau apa yang sudah beres, apa yang berikutnya, dan apa yang masuk backlog.
+
+## Selesai (v0.1 – v0.6)
+- [x] **0.0 Scaffold:** Kotlin + Compose, Room, scanner `MediaStore` (image, video, audio), izin `READ_MEDIA_*`
+- [x] **0.1 Sprint 1:** Kartu Keputusan (grup), filter waktu, sort (Tanggal/Nama/Ukuran), batch 50/100/500/Semua, grid thumbnail
+- [x] **0.2 Sprint 2:** Preview, multi-select (tahan), Trash batch + Undo, statistik harian + total
+- [x] **0.3 Sprint 3:** Duplikat exact (SHA-1 + cache), deteksi screenshot & rekam layar lebih akurat, mode swipe (kiri Trash, kanan Simpan), reset keputusan Simpan
+- [x] **0.4 Sprint 4:** Filter scan duplikat (Gambar & Video / Audio / Semua), analisis foto (buram & terlalu gelap), alasan per item di swipe, mode **Beresin 5 menit**, ambang file besar 15 MB & video besar 150 MB
+- [x] **0.5 Sprint 5:** Animasi swipe & grid lebih mulus (+ haptic, pegas, scale), layar Trash (lihat/kembalikan/hapus permanen), pie chart Storage Story, statistik ruang bebas permanen
+- [x] **0.6 Sprint 6:** Preview bawaan ringan (foto, video, audio — 0 library tambahan), histori harian per tanggal (expandable di Home), `docs/TODO.md`
+
+## Berikutnya (kandidat sprint 7+)
+- [ ] **Near-duplicate foto (pHash/dHash)** + auto-pilih foto terbaik (paling tajam) di grup mirip
+- [ ] **Kalibrasi ambang buram/gelap** berdasarkan hasil tes di HP (atau slider sensitivitas)
+- [ ] **Rasio ukuran terhadap nilai** (video bitrate tinggi / durasi pendek)
+- [ ] **Scan duplikat dokumen** (PDF/DOCX — butuh izin opsional `MANAGE_EXTERNAL_STORAGE` hanya saat menu dibuka)
+- [ ] **Skor confidence numerik** per item & urutan otomatis paling yakin sampah
+- [ ] **Keystore rilis pribadi** (ganti debug signing key sebelum APK dibagikan)
+- [ ] **WorkManager** scan background incremental saat charging
+- [ ] **Klasifikasi konten on-device (ML ringan)**: meme, struk, dokumen, foto tidak sengaja (v1.2)
+- [ ] **WhatsApp Cleaner mode** (v2)
+
+## Backlog (ditunda)
+- [ ] Natural language search
+- [ ] Compress (foto dulu, video belakangan)
+- [ ] Reminder / auto-rule bulanan
+- [ ] Face-based detection
+- [ ] Indikator backup Google Photos / Drive
+- [ ] Monetisasi (tetap tanpa iklan)
+
+## Di luar scope / Dibatalkan
+- ~~Smart Archive~~
+- ~~Iklan~~
+- Family/Shared mode (ditunda/skip dulu)
+- Desktop (belum)

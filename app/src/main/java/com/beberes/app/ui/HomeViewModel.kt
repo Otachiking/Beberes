@@ -9,6 +9,7 @@ import com.beberes.app.data.MediaScanner
 import com.beberes.app.data.Stats
 import com.beberes.app.data.buildItemsQuery
 import com.beberes.app.data.buildStatQuery
+import com.beberes.app.data.DayStat
 import com.beberes.app.data.DupScanner
 import com.beberes.app.data.Kept
 import com.beberes.app.data.TypeStat
@@ -56,6 +57,7 @@ data class HomeState(
     val cards: List<GroupCard> = emptyList(),
     val detail: DetailState? = null,
     val todayCount: Int = 0,
+    val dayHistory: List<DayStat> = emptyList(),
     val totalItems: Int = 0,
     val totalBytes: Long = 0,
     val message: String? = null,
@@ -89,7 +91,8 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
         val trashed = runCatching { scanner.scanTrashed() }.getOrDefault(emptyList())
         _state.update {
             it.copy(
-                cards = cards, todayCount = stats.today, totalItems = stats.totalItems, totalBytes = stats.totalBytes,
+                cards = cards, todayCount = stats.today, dayHistory = stats.history(),
+                totalItems = stats.totalItems, totalBytes = stats.totalBytes,
                 typeStats = dao.typeStats(), trashCount = trashed.size, trashSize = trashed.sumOf { t -> t.size },
                 freedBytes = stats.freedBytes,
             )

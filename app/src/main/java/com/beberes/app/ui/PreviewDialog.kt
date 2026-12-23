@@ -1,0 +1,243 @@
+package com.beberes.app.ui
+
+import android.graphics.ImageDecoder
+import android.media.MediaPlayer
+import android.net.Uri
+import android.widget.MediaController
+import android.widget.VideoView
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import com.beberes.app.data.MediaItemEntity
+import com.beberes.app.domain.formatSize
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
+import java.text.DateFormat
+import java.util.Date
+import kotlin.math.max
+
+/**
+ * Preview bawaan ringan (foto, video, audio) memakai API framework Android saja
+ * — nol library tambahan supaya ukuran APK tidak membengkak.
+ */
+@Composable
+fun PreviewDialog(
+    item: MediaItemEntity,
+    onDismiss: () -> Unit,
+    onOpenExternal: (MediaItemEntity) -> Unit,
+) {
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+        Surface(
+            modifier = Modifier.fillMaxWidth().padding(16.dp),
+            shape = RoundedCornerShape(16.dp),
+            tonalElevation = 6.dp,
+        ) {
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Text(item.name, style = MaterialTheme.typography.titleMedium, maxLines = 2)
+                when (item.type) {
+                    "image" -> ImagePreview(item)
+                    "video" -> VideoPreview(item)
+                    "audio" -> AudioPreview(item)
+                    else -> Text("Format tidak didukung untuk preview bawaan.")
+                }
+                Text(
+                    "${formatSize(item.size)} · ${DateFormat.getDateInstance().format(Date(item.dateTaken))}\n${item.folder}",
+                    style = MaterialTheme.typography.bodySmall,
+                )
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    TextButton(onClick = { onOpenExternal(item) }) { Text("Buka di app lain") }
+                    Button(onClick = onDismiss) { Text("Tutup") }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ImagePreview(item: MediaItemEntity) {
+    val context = LocalContext.current
+    val bmp by produceState<ImageBitmap?>(null, item.uri) {
+        value = withContext(Dispatchers.IO) {
+            runCatching {
+                val src = ImageDecoder.createSource(context.contentResolver, Uri.parse(item.uri))
+                ImageDecoder.decodeBitmap(src) { decoder, info, _ ->
+                    val maxDim = max(info.size.width, info.size.height)
+                    if (maxDim > 1600) {
+                        val scale = 1600f / maxDim
+                        decoder.setTargetSize(
+                            (info.size.width * scale).toInt().coerceAtLeast(1),
+                            (info.size.height * scale).toInt().coerceAtLeast(1),
+                        )
+                    }
+                    decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+                }.asImageBitmap()
+            }.getOrNull()
+        }
+    }
+    Box(
+        Modifier.fillMaxWidth().height(340.dp).background(Color.Black, RoundedCornerShape(8.dp)),
+        contentAlignment = Alignment.Center,
+    ) {
+        bmp?.let {
+            Image(it, item.name, Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
+        } ?: Text("Memuat foto...", color = Color.White, style = MaterialTheme.typography.bodySmall)
+    }
+}
+
+@Composable
+private fun VideoPreview(item: MediaItemEntity) {
+    val uri = remember(item.uri) { Uri.parse(item.uri) }
+    Box(
+        Modifier.fillMaxWidth().height(340.dp).background(Color.Black, RoundedCornerShape(8.dp)),
+        contentAlignment = Alignment.Center,
+    ) {
+        AndroidView(
+            modifier = Modifier.fillMaxSize(),
+            factory = { ctx ->
+                VideoView(ctx).apply {
+                    val controller = MediaController(ctx)
+                    controller.setAnchorView(this)
+                    setMediaController(controller)
+                    setVideoURI(uri)
+                    setOnPreparedListener { mp ->
+                        mp.isLooping = false
+                        start()
+                    }
+                }
+            },
+            onRelease = { view -> view.stopPlayback() },
+        )
+    }
+}
+
+@Composable
+private fun AudioPreview(item: MediaItemEntity) {
+    val context = LocalContext.current
+    var playing by remember { mutableStateOf(false) }
+    var posMs by remember { mutableIntStateOf(0) }
+    var durMs by remember { mutableIntStateOf(item.durationMs.toInt().coerceAtLeast(1)) }
+    var failed by remember { mutableStateOf(false) }
+
+    val player = remember(item.uri) {
+        runCatching {
+            MediaPlayer().apply {
+                setDataSource(context, Uri.parse(item.uri))
+                prepare()
+            }
+        }.getOrNull()
+    }
+
+    DisposableEffect(player) {
+        if (player == null) {
+            failed = true
+        } else {
+            durMs = player.duration.coerceAtLeast(1)
+            player.setOnCompletionListener {
+                playing = false
+                posMs = 0
+                runCatching { player.seekTo(0) }
+            }
+            runCatching { player.start(); playing = true }
+        }
+        onDispose {
+            runCatching {
+                if (player?.isPlaying == true) player.stop()
+                player?.release()
+            }
+        }
+    }
+
+    LaunchedEffect(player, playing) {
+        while (playing && player != null) {
+            posMs = runCatching { player.currentPosition }.getOrDefault(posMs)
+            delay(200)
+        }
+    }
+
+    Column(
+        Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(12.dp)).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        if (failed) {
+            Text("Audio tidak bisa diputar. Coba 'Buka di app lain'.", style = MaterialTheme.typography.bodySmall)
+        } else {
+            Slider(
+                value = posMs.coerceIn(0, durMs).toFloat(),
+                onValueChange = { v ->
+                    posMs = v.toInt()
+                    runCatching { player?.seekTo(posMs) }
+                },
+                valueRange = 0f..durMs.toFloat(),
+            )
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Text("${formatMs(posMs)} / ${formatMs(durMs)}", style = MaterialTheme.typography.bodySmall)
+                OutlinedButton(onClick = {
+                    if (player != null) {
+                        if (playing) {
+                            runCatching { player.pause() }
+                            playing = false
+                        } else {
+                            runCatching { player.start() }
+                            playing = true
+                        }
+                    }
+                }) {
+                    Text(if (playing) "Jeda" else "Putar")
+                }
+            }
+        }
+    }
+}
+
+private fun formatMs(ms: Int): String {
+    val totalSec = (ms / 1000).coerceAtLeast(0)
+    val m = totalSec / 60
+    val s = totalSec % 60
+    return "%d:%02d".format(m, s)
+}

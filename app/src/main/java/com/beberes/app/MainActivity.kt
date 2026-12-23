@@ -33,6 +33,7 @@ import com.beberes.app.ui.DetailContent
 import com.beberes.app.ui.HomeContent
 import com.beberes.app.ui.HomeViewModel
 import com.beberes.app.ui.MessageBanner
+import com.beberes.app.ui.PreviewDialog
 import com.beberes.app.ui.SwipeContent
 import com.beberes.app.ui.TrashActions
 import com.beberes.app.ui.TrashContent
@@ -68,6 +69,7 @@ class MainActivity : ComponentActivity() {
                 Surface(Modifier.fillMaxSize()) {
                     val state by vm.state.collectAsState()
                     var granted by remember { mutableStateOf(hasPermission()) }
+                    var previewItem by remember { mutableStateOf<MediaItemEntity?>(null) }
                     val permLauncher = rememberLauncherForActivityResult(
                         ActivityResultContracts.RequestMultiplePermissions()
                     ) { granted = hasPermission(); if (granted) vm.scan() }
@@ -113,7 +115,7 @@ class MainActivity : ComponentActivity() {
                                         vm.finishSwipe(kept)
                                         if (toTrash.isNotEmpty()) trash(toTrash)
                                     },
-                                    onPreview = ::preview,
+                                    onPreview = { previewItem = it },
                                     reasonOf = { detail.reasonById[it.id] ?: detail.spec.reason },
                                 )
                             } else {
@@ -121,7 +123,7 @@ class MainActivity : ComponentActivity() {
                                     detail,
                                     DetailActions(
                                         onBack = vm::close, onTime = vm::setTime, onBatch = vm::setBatch,
-                                        onSort = vm::setSort, onPreview = ::preview, onToggle = vm::toggleSelect,
+                                        onSort = vm::setSort, onPreview = { previewItem = it }, onToggle = vm::toggleSelect,
                                         onSelectAll = vm::selectAllShown, onClear = vm::clearSelection,
                                         onTrash = { trash(detail.selectedItems) },
                                         onSwipe = vm::startSwipe,
@@ -130,12 +132,22 @@ class MainActivity : ComponentActivity() {
                             }
                         }
                     }
+                    previewItem?.let { item ->
+                        PreviewDialog(
+                            item = item,
+                            onDismiss = { previewItem = null },
+                            onOpenExternal = {
+                                previewItem = null
+                                previewExternal(it)
+                            },
+                        )
+                    }
                 }
             }
         }
     }
 
-    private fun preview(item: MediaItemEntity) {
+    private fun previewExternal(item: MediaItemEntity) {
         val intent = Intent(Intent.ACTION_VIEW).setDataAndType(Uri.parse(item.uri), item.mime)
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         runCatching { startActivity(intent) }

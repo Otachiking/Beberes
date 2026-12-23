@@ -3,7 +3,6 @@ package com.beberes.app.ui
 import android.graphics.ImageDecoder
 import android.media.MediaPlayer
 import android.net.Uri
-import android.widget.MediaController
 import android.widget.VideoView
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -54,13 +53,14 @@ import kotlin.math.max
 
 /**
  * Preview bawaan ringan (foto, video, audio) memakai API framework Android saja
- * — nol library tambahan supaya ukuran APK tidak membengkak.
+ * — nol library tambahan. Kontrol video & audio selalu selebar dialog (nyaman di portrait & landscape).
  */
 @Composable
 fun PreviewDialog(
     item: MediaItemEntity,
     onDismiss: () -> Unit,
     onOpenExternal: (MediaItemEntity) -> Unit,
+    badge: String? = null,
 ) {
     Dialog(
         onDismissRequest = onDismiss,
@@ -75,6 +75,13 @@ fun PreviewDialog(
                 modifier = Modifier.padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
+                badge?.let {
+                    Text(
+                        it,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                }
                 Text(item.name, style = MaterialTheme.typography.titleMedium, maxLines = 2)
                 when (item.type) {
                     "image" -> ImagePreview(item)
@@ -133,26 +140,103 @@ private fun ImagePreview(item: MediaItemEntity) {
 @Composable
 private fun VideoPreview(item: MediaItemEntity) {
     val uri = remember(item.uri) { Uri.parse(item.uri) }
-    Box(
-        Modifier.fillMaxWidth().height(340.dp).background(Color.Black, RoundedCornerShape(8.dp)),
-        contentAlignment = Alignment.Center,
-    ) {
-        AndroidView(
-            modifier = Modifier.fillMaxSize(),
-            factory = { ctx ->
-                VideoView(ctx).apply {
-                    val controller = MediaController(ctx)
-                    controller.setAnchorView(this)
-                    setMediaController(controller)
-                    setVideoURI(uri)
-                    setOnPreparedListener { mp ->
-                        mp.isLooping = false
-                        start()
-                    }
+    var videoView by remember { mutableStateOf<VideoView?>(null) }
+    var playing by remember { mutableStateOf(false) }
+    var posMs by remember { mutableIntStateOf(0) }
+    var durMs by remember { mutableIntStateOf(item.durationMs.toInt().coerceAtLeast(1)) }
+    var failed by remember { mutableStateOf(false) }
+
+    LaunchedEffect(videoView, playing) {
+        while (playing) {
+            videoView?.let { v ->
+                posMs = runCatching { v.currentPosition }.getOrDefault(posMs)
+                if (v.duration > 0) durMs = v.duration
+            }
+            delay(200)
+        }
+    }
+
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Box(
+            Modifier.fillMaxWidth().height(320.dp).background(Color.Black, RoundedCornerShape(8.dp)),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (failed) {
+                Text("Video tidak bisa diputar. Coba 'Buka di app lain'.", color = Color.White, style = MaterialTheme.typography.bodySmall)
+            } else {
+                AndroidView(
+                    modifier = Modifier.fillMaxSize(),
+                    factory = { ctx ->
+                        VideoView(ctx).apply {
+                            setVideoURI(uri)
+                            setOnPreparedListener { mp ->
+                                mp.isLooping = false
+                                durMs = duration.coerceAtLeast(1)
+                                start()
+                                playing = true
+                            }
+                            setOnCompletionListener {
+                                playing = false
+                                posMs = durMs
+                            }
+                            setOnErrorListener { _, _, _ ->
+                                failed = true
+                                playing = false
+                                true
+                            }
+                            videoView = this
+                        }
+                    },
+                    onRelease = { view ->
+                        view.stopPlayback()
+                        videoView = null
+                    },
+                )
+            }
+        }
+        if (!failed) {
+            // Kontrol penuh selebar dialog — tidak menyusut di video portrait.
+            Slider(
+                value = posMs.coerceIn(0, durMs).toFloat(),
+                onValueChange = { v ->
+                    posMs = v.toInt()
+                    runCatching { videoView?.seekTo(posMs) }
+                },
+                valueRange = 0f..durMs.toFloat(),
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("${formatMs(posMs)} / ${formatMs(durMs)}", style = MaterialTheme.typography.bodySmall)
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    OutlinedButton(onClick = {
+                        val target = (posMs - 5000).coerceAtLeast(0)
+                        posMs = target
+                        runCatching { videoView?.seekTo(target) }
+                    }) { Text("-5d") }
+                    Button(onClick = {
+                        videoView?.let { v ->
+                            if (playing) {
+                                runCatching { v.pause() }
+                                playing = false
+                            } else {
+                                if (posMs >= durMs - 100) { posMs = 0; runCatching { v.seekTo(0) } }
+                                runCatching { v.start() }
+                                playing = true
+                            }
+                        }
+                    }) { Text(if (playing) "Jeda" else "Putar") }
+                    OutlinedButton(onClick = {
+                        val target = (posMs + 5000).coerceAtMost(durMs)
+                        posMs = target
+                        runCatching { videoView?.seekTo(target) }
+                    }) { Text("+5d") }
                 }
-            },
-            onRelease = { view -> view.stopPlayback() },
-        )
+            }
+        }
     }
 }
 
@@ -214,6 +298,7 @@ private fun AudioPreview(item: MediaItemEntity) {
                     runCatching { player?.seekTo(posMs) }
                 },
                 valueRange = 0f..durMs.toFloat(),
+                modifier = Modifier.fillMaxWidth(),
             )
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Text("${formatMs(posMs)} / ${formatMs(durMs)}", style = MaterialTheme.typography.bodySmall)

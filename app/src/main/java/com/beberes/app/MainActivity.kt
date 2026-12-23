@@ -70,6 +70,7 @@ class MainActivity : ComponentActivity() {
                     val state by vm.state.collectAsState()
                     var granted by remember { mutableStateOf(hasPermission()) }
                     var previewItem by remember { mutableStateOf<MediaItemEntity?>(null) }
+                    var previewBadge by remember { mutableStateOf<String?>(null) }
                     val permLauncher = rememberLauncherForActivityResult(
                         ActivityResultContracts.RequestMultiplePermissions()
                     ) { granted = hasPermission(); if (granted) vm.scan() }
@@ -89,7 +90,9 @@ class MainActivity : ComponentActivity() {
                                 TrashContent(
                                     trashScreen,
                                     TrashActions(
-                                        onBack = vm::closeTrash, onToggle = vm::toggleTrashSelect,
+                                        onBack = vm::closeTrash,
+                                        onPreview = { previewBadge = "DI TRASH"; previewItem = it },
+                                        onToggle = vm::toggleTrashSelect,
                                         onSelectAll = vm::trashSelectAll, onClear = vm::trashClearSelection,
                                         onRestore = { restoreFromTrash(trashScreen.selectedItems) },
                                         onDelete = { deletePermanently(trashScreen.selectedItems) },
@@ -115,15 +118,17 @@ class MainActivity : ComponentActivity() {
                                         vm.finishSwipe(kept)
                                         if (toTrash.isNotEmpty()) trash(toTrash)
                                     },
-                                    onPreview = { previewItem = it },
+                                    onPreview = { previewBadge = null; previewItem = it },
                                     reasonOf = { detail.reasonById[it.id] ?: detail.spec.reason },
+                                    keeperOf = { detail.keeperById[it.id] },
+                                    onPreviewKeeper = { previewBadge = "PEMBANDING (DIPERTAHANKAN)"; previewItem = it },
                                 )
                             } else {
                                 DetailContent(
                                     detail,
                                     DetailActions(
                                         onBack = vm::close, onTime = vm::setTime, onBatch = vm::setBatch,
-                                        onSort = vm::setSort, onPreview = { previewItem = it }, onToggle = vm::toggleSelect,
+                                        onSort = vm::setSort, onPreview = { previewBadge = null; previewItem = it }, onToggle = vm::toggleSelect,
                                         onSelectAll = vm::selectAllShown, onClear = vm::clearSelection,
                                         onTrash = { trash(detail.selectedItems) },
                                         onSwipe = vm::startSwipe,
@@ -135,9 +140,11 @@ class MainActivity : ComponentActivity() {
                     previewItem?.let { item ->
                         PreviewDialog(
                             item = item,
-                            onDismiss = { previewItem = null },
+                            badge = previewBadge,
+                            onDismiss = { previewItem = null; previewBadge = null },
                             onOpenExternal = {
                                 previewItem = null
+                                previewBadge = null
                                 previewExternal(it)
                             },
                         )

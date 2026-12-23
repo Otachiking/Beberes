@@ -44,6 +44,7 @@ data class DetailState(
     val selected: Set<Long> = emptySet(),
     val swipe: Boolean = false,
     val reasonById: Map<Long, String> = emptyMap(),
+    val keeperById: Map<Long, MediaItemEntity> = emptyMap(),
 ) {
     val selectedItems get() = items.filter { it.id in selected }
 }
@@ -237,9 +238,10 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
         }
         val spec = GroupSpec("quick", "Beresin 5 menit", listOf("image", "video", "audio"))
         val items = picked.values.toList()
+        val keepers = loadKeepers(items.map { it.id }, loadExact = true, loadNear = true)
         _state.update {
             it.copy(detail = DetailState(spec, items = items, matchCount = items.size,
-                matchSize = items.sumOf { i -> i.size }, swipe = true, reasonById = reasons))
+                matchSize = items.sumOf { i -> i.size }, swipe = true, reasonById = reasons, keeperById = keepers))
         }
     }
 
@@ -264,11 +266,36 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
         _state.value.detail?.let { reload(f(it).copy(selected = emptySet())) }
     }
 
+    private suspend fun loadKeepers(ids: List<Long>, loadExact: Boolean, loadNear: Boolean): Map<Long, MediaItemEntity> {
+        if (ids.isEmpty() || (!loadExact && !loadNear)) return emptyMap()
+        val pairs = ArrayList<com.beberes.app.data.KeeperPair>()
+        ids.chunked(500).forEach { chunk ->
+            if (loadExact) pairs += dao.exactDupKeepers(chunk).filter { it.dupId != it.keeperId }
+            if (loadNear) pairs += dao.nearDupKeepers(chunk)
+        }
+        if (pairs.isEmpty()) return emptyMap()
+        val keeperItems = pairs.map { it.keeperId }.distinct().chunked(500)
+            .flatMap { dao.itemsByIds(it) }
+            .associateBy { it.id }
+        val result = HashMap<Long, MediaItemEntity>()
+        pairs.forEach { p ->
+            keeperItems[p.keeperId]?.let { result.putIfAbsent(p.dupId, it) }
+        }
+        return result
+    }
+
     private fun reload(d: DetailState) = viewModelScope.launch {
         val (from, to) = d.time.range(ZonedDateTime.now())
         val g = d.spec
         val stat = dao.stat(buildStatQuery(g, from, to))
         val items = dao.items(buildItemsQuery(g, from, to, d.sort, d.ascending, d.batch))
-        _state.update { it.copy(detail = d.copy(items = items, matchCount = stat.count, matchSize = stat.totalSize)) }
+        val keepers = loadKeepers(
+            items.map { it.id },
+            loadExact = g.id == "duplicates",
+            loadNear = g.id == "near_dup",
+        )
+        _state.update {
+            it.copy(detail = d.copy(items = items, matchCount = stat.count, matchSize = stat.totalSize, keeperById = keepers))
+        }
     }
 }

@@ -78,6 +78,7 @@ fun StoragePie(stats: List<TypeStat>) {
 
 class TrashActions(
     val onBack: () -> Unit,
+    val onPreview: (com.beberes.app.data.MediaItemEntity) -> Unit,
     val onToggle: (Long) -> Unit,
     val onSelectAll: () -> Unit,
     val onClear: () -> Unit,
@@ -101,7 +102,7 @@ fun TrashContent(t: TrashState, a: TrashActions) {
                     Text("${t.items.size} item, ${formatSize(t.items.sumOf { it.size })}")
                     Text(
                         "Item di sini belum membebaskan ruang. Android menghapusnya permanen otomatis setelah ±30 hari. " +
-                            "Ketuk untuk memilih, lalu kembalikan atau hapus permanen.",
+                            "Ketuk = preview, tahan = pilih.",
                         style = MaterialTheme.typography.bodySmall,
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -111,7 +112,7 @@ fun TrashContent(t: TrashState, a: TrashActions) {
                 }
             }
             items(t.items, key = { it.id }) { item ->
-                Thumb(item, item.id in t.selected, true, { a.onToggle(it.id) }, a.onToggle, Modifier.animateItem())
+                Thumb(item, item.id in t.selected, t.selected.isNotEmpty(), a.onPreview, a.onToggle, Modifier.animateItem())
             }
         }
         if (t.selected.isNotEmpty()) {

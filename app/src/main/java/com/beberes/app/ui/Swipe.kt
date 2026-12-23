@@ -77,6 +77,8 @@ fun SwipeContent(
     onDone: (trash: List<MediaItemEntity>, keptIds: List<Long>) -> Unit,
     onPreview: (MediaItemEntity) -> Unit,
     reasonOf: (MediaItemEntity) -> String,
+    keeperOf: (MediaItemEntity) -> MediaItemEntity? = { null },
+    onPreviewKeeper: (MediaItemEntity) -> Unit = {},
 ) {
     var index by remember { mutableIntStateOf(0) }
     var busy by remember { mutableStateOf(false) }
@@ -165,6 +167,22 @@ fun SwipeContent(
         Text(item.name, style = MaterialTheme.typography.titleSmall)
         reasonOf(item).takeIf { it.isNotEmpty() }?.let {
             Text("Alasan: $it", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
+        }
+        keeperOf(item)?.let { keeper ->
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    "Pembanding: ${keeper.name} (${formatSize(keeper.size)})",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.primary,
+                    maxLines = 1,
+                    modifier = Modifier.weight(1f),
+                )
+                TextButton(onClick = { onPreviewKeeper(keeper) }) { Text("Lihat asli") }
+            }
         }
         Text(
             "${formatSize(item.size)} · ${DateFormat.getDateInstance().format(Date(item.dateTaken))} · ${item.folder}",

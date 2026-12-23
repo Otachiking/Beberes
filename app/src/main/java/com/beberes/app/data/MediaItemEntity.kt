@@ -78,6 +78,22 @@ interface MediaDao {
     @Query("DELETE FROM near_dup WHERE id NOT IN (SELECT id FROM media_item)")
     suspend fun pruneNearDups()
 
+    @Query(
+        "SELECT d.id AS dupId, (SELECT MIN(d2.id) FROM dup_hash d2 WHERE d2.hash = d.hash) AS keeperId " +
+            "FROM dup_hash d WHERE d.id IN (:dupIds)"
+    )
+    suspend fun exactDupKeepers(dupIds: List<Long>): List<KeeperPair>
+
+    @Query(
+        "SELECT n.id AS dupId, k.id AS keeperId FROM near_dup n " +
+            "JOIN near_dup k ON k.groupId = n.groupId AND k.isKeeper = 1 " +
+            "WHERE n.id IN (:dupIds) AND n.isKeeper = 0"
+    )
+    suspend fun nearDupKeepers(dupIds: List<Long>): List<KeeperPair>
+
+    @Query("SELECT * FROM media_item WHERE id IN (:ids)")
+    suspend fun itemsByIds(ids: List<Long>): List<MediaItemEntity>
+
     @Query("SELECT * FROM dup_hash")
     suspend fun allHashes(): List<DupHash>
 
@@ -136,6 +152,7 @@ data class PhotoHash(@PrimaryKey val id: Long, val dateModified: Long, val dhash
 data class NearDup(@PrimaryKey val id: Long, val groupId: Long, val isKeeper: Boolean)
 
 data class NearDupRow(val id: Long, val dhash: Long, val blur: Double, val size: Long)
+data class KeeperPair(val dupId: Long, val keeperId: Long)
 
 @Database(
     entities = [MediaItemEntity::class, DupHash::class, Kept::class, Analysis::class, PhotoHash::class, NearDup::class],

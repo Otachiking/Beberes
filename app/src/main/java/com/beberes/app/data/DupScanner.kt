@@ -12,9 +12,9 @@ import java.security.MessageDigest
  */
 class DupScanner(private val context: Context, private val dao: MediaDao) {
 
-    suspend fun run(onProgress: (done: Int, total: Int) -> Unit) = withContext(Dispatchers.IO) {
+    suspend fun run(scope: List<String>, onProgress: (done: Int, total: Int) -> Unit) = withContext(Dispatchers.IO) {
         val cached = dao.allHashes().associateBy { it.id }
-        val todo = dao.dupCandidates().filter {
+        val todo = dao.dupCandidates(scope).filter {
             val c = cached[it.id]
             c == null || c.size != it.size || c.dateModified != it.dateModified
         }

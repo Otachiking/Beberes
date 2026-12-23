@@ -42,6 +42,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.beberes.app.data.MediaItemEntity
 import com.beberes.app.domain.BatchOptions
+import com.beberes.app.domain.DupScope
 import com.beberes.app.domain.SortField
 import com.beberes.app.domain.TimeFilter
 import com.beberes.app.domain.formatSize
@@ -65,6 +66,7 @@ fun MessageBanner(message: String?, canUndo: Boolean, onUndo: () -> Unit, onDism
 fun HomeContent(
     state: HomeState, granted: Boolean, onScan: () -> Unit, onOpen: (GroupCard) -> Unit,
     onFindDup: () -> Unit, onResetKept: () -> Unit,
+    onQuick: () -> Unit, onQuality: () -> Unit, onDupScope: (DupScope) -> Unit,
 ) {
     LazyColumn(
         Modifier.fillMaxSize().padding(16.dp),
@@ -80,15 +82,30 @@ fun HomeContent(
             }
         }
         item {
+            Button(onClick = onQuick, enabled = granted, modifier = Modifier.fillMaxWidth()) {
+                Text("Beresin 5 menit")
+            }
+        }
+        item {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Button(onClick = onScan, enabled = !state.scanning) {
                     Text(if (state.scanning) "Scanning..." else if (granted) "Scan ulang" else "Beri izin & scan")
                 }
+                OutlinedButton(onClick = onQuality, enabled = granted && state.qualityProgress == null) {
+                    Text("Analisis foto")
+                }
+            }
+        }
+        item {
+            Column {
+                Text("Scan duplikat untuk:", style = MaterialTheme.typography.labelLarge)
+                ChipRow(DupScope.entries, state.dupScope, { it.label }, onDupScope)
                 OutlinedButton(onClick = onFindDup, enabled = granted && state.dupProgress == null) {
                     Text("Cari duplikat")
                 }
             }
         }
+        state.qualityProgress?.let { item { Text(it) } }
         state.dupProgress?.let { item { Text(it) } }
         item { TextButton(onClick = onResetKept) { Text("Reset keputusan Simpan") } }
         if (state.cards.isEmpty() && !state.scanning) {

@@ -11,6 +11,10 @@ import com.beberes.app.data.buildItemsQuery
 import com.beberes.app.data.buildStatQuery
 import com.beberes.app.data.DupScanner
 import com.beberes.app.data.Kept
+import com.beberes.app.data.QualityScanner
+import com.beberes.app.domain.DupScope
+import com.beberes.app.domain.QUICK_SESSION_SIZE
+import com.beberes.app.domain.QuickSessionOrder
 import com.beberes.app.domain.DefaultGroups
 import com.beberes.app.domain.GroupSpec
 import com.beberes.app.domain.SortField
@@ -37,6 +41,7 @@ data class DetailState(
     val matchSize: Long = 0,
     val selected: Set<Long> = emptySet(),
     val swipe: Boolean = false,
+    val reasonById: Map<Long, String> = emptyMap(),
 ) {
     val selectedItems get() = items.filter { it.id in selected }
 }
@@ -51,6 +56,8 @@ data class HomeState(
     val message: String? = null,
     val canUndo: Boolean = false,
     val dupProgress: String? = null,
+    val dupScope: DupScope = DupScope.IMAGE_VIDEO,
+    val qualityProgress: String? = null,
 )
 
 class HomeViewModel(app: Application) : AndroidViewModel(app) {
@@ -81,6 +88,7 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
         dao.replaceAll(scanner.scan())
         dao.pruneHashes()
         dao.pruneKept()
+        dao.pruneAnalysis()
         _state.update { it.copy(scanning = false) }
         refreshCards()
         _state.value.detail?.let { reload(it) }
@@ -131,7 +139,7 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
         if (_state.value.dupProgress != null) return@launch
         _state.update { it.copy(dupProgress = "Menyiapkan...") }
         runCatching {
-            DupScanner(getApplication(), dao).run { done, total ->
+            DupScanner(getApplication(), dao).run(_state.value.dupScope.types) { done, total ->
                 _state.update { it.copy(dupProgress = "Hash file $done/$total") }
             }
         }
@@ -139,12 +147,54 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
         refreshCards()
     }
 
+    fun setDupScope(s: DupScope) = _state.update { it.copy(dupScope = s) }
+
+    fun analyzeQuality() = viewModelScope.launch {
+        if (_state.value.qualityProgress != null) return@launch
+        _state.update { it.copy(qualityProgress = "Menyiapkan...") }
+        runCatching {
+            QualityScanner(getApplication(), dao).run { done, total ->
+                _state.update { it.copy(qualityProgress = "Analisis foto $done/$total") }
+            }
+        }
+        _state.update { it.copy(qualityProgress = null) }
+        refreshCards()
+    }
+
+    /** "Beresin 5 menit": antrean kecil dari grup yang paling pasti sampah, langsung masuk mode swipe. */
+    fun quickSession() = viewModelScope.launch {
+        val picked = LinkedHashMap<Long, MediaItemEntity>()
+        val reasons = HashMap<Long, String>()
+        for (id in QuickSessionOrder) {
+            if (picked.size >= QUICK_SESSION_SIZE) break
+            val g = DefaultGroups.first { it.id == id }
+            val found = dao.items(buildItemsQuery(g, 0L, Long.MAX_VALUE, SortField.SIZE, false, QUICK_SESSION_SIZE))
+            for (m in found) {
+                if (picked.size >= QUICK_SESSION_SIZE) break
+                if (picked.putIfAbsent(m.id, m) == null) reasons[m.id] = g.reason
+            }
+        }
+        if (picked.isEmpty()) {
+            _state.update { it.copy(message = "Belum ada rekomendasi. Scan dulu, lalu cari duplikat / analisis foto.") }
+            return@launch
+        }
+        val spec = GroupSpec("quick", "Beresin 5 menit", listOf("image", "video", "audio"))
+        val items = picked.values.toList()
+        _state.update {
+            it.copy(detail = DetailState(spec, items = items, matchCount = items.size,
+                matchSize = items.sumOf { i -> i.size }, swipe = true, reasonById = reasons))
+        }
+    }
+
     fun startSwipe() = _state.update { s -> s.copy(detail = s.detail?.copy(swipe = true)) }
 
     fun finishSwipe(keptIds: List<Long>) = viewModelScope.launch {
         if (keptIds.isNotEmpty()) dao.keep(keptIds.map { Kept(it) })
         refreshCards()
-        _state.value.detail?.let { reload(it.copy(swipe = false, selected = emptySet())) }
+        _state.value.detail?.let {
+            if (it.spec.id == "quick") _state.update { s -> s.copy(detail = null) }
+            else reload(it.copy(swipe = false, selected = emptySet()))
+        }
     }
 
     fun resetKept() = viewModelScope.launch {

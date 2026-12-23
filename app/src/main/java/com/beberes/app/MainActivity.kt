@@ -77,6 +77,9 @@ class MainActivity : ComponentActivity() {
                                     onOpen = { vm.open(it.spec) },
                                     onFindDup = vm::findDuplicates,
                                     onResetKept = vm::resetKept,
+                                    onQuick = vm::quickSession,
+                                    onQuality = vm::analyzeQuality,
+                                    onDupScope = vm::setDupScope,
                                 )
                             } else if (detail.swipe) {
                                 BackHandler { vm.finishSwipe(emptyList()) }
@@ -87,6 +90,7 @@ class MainActivity : ComponentActivity() {
                                         if (toTrash.isNotEmpty()) trash(toTrash)
                                     },
                                     onPreview = ::preview,
+                                    reasonOf = { detail.reasonById[it.id] ?: detail.spec.reason },
                                 )
                             } else {
                                 DetailContent(

@@ -45,8 +45,20 @@ interface MediaDao {
     @androidx.room.RawQuery
     suspend fun stat(query: androidx.sqlite.db.SupportSQLiteQuery): CountSize
 
-    @Query("SELECT * FROM media_item WHERE size > 0 AND size IN (SELECT size FROM media_item GROUP BY size HAVING COUNT(*) > 1)")
-    suspend fun dupCandidates(): List<MediaItemEntity>
+    @Query(
+        "SELECT * FROM media_item WHERE size > 0 AND type IN (:types) AND size IN " +
+            "(SELECT size FROM media_item WHERE type IN (:types) GROUP BY size HAVING COUNT(*) > 1)"
+    )
+    suspend fun dupCandidates(types: List<String>): List<MediaItemEntity>
+
+    @Query("SELECT * FROM media_item WHERE type = 'image' AND id NOT IN (SELECT id FROM analysis)")
+    suspend fun unanalyzed(): List<MediaItemEntity>
+
+    @androidx.room.Insert(onConflict = androidx.room.OnConflictStrategy.REPLACE)
+    suspend fun putAnalysis(list: List<Analysis>)
+
+    @Query("DELETE FROM analysis WHERE id NOT IN (SELECT id FROM media_item)")
+    suspend fun pruneAnalysis()
 
     @Query("SELECT * FROM dup_hash")
     suspend fun allHashes(): List<DupHash>
@@ -93,14 +105,28 @@ data class DupHash(@PrimaryKey val id: Long, val size: Long, val dateModified: L
 @Entity(tableName = "kept")
 data class Kept(@PrimaryKey val id: Long)
 
-@Database(entities = [MediaItemEntity::class, DupHash::class, Kept::class], version = 2, exportSchema = false)
+/** Hasil analisis kualitas foto. blur = variansi Laplacian (kecil = buram), brightness = 0..255. */
+@Entity(tableName = "analysis")
+data class Analysis(@PrimaryKey val id: Long, val dateModified: Long, val blur: Double, val brightness: Double)
+
+@Database(entities = [MediaItemEntity::class, DupHash::class, Kept::class, Analysis::class], version = 3, exportSchema = false)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun mediaDao(): MediaDao
 
     companion object {
         @Volatile private var instance: AppDatabase? = null
+
+        private val MIGRATION_2_3 = object : androidx.room.migration.Migration(2, 3) {
+            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `analysis` (`id` INTEGER NOT NULL, `dateModified` INTEGER NOT NULL, " +
+                        "`blur` REAL NOT NULL, `brightness` REAL NOT NULL, PRIMARY KEY(`id`))"
+                )
+            }
+        }
         fun get(context: Context): AppDatabase = instance ?: synchronized(this) {
             instance ?: Room.databaseBuilder(context.applicationContext, AppDatabase::class.java, "beberes.db")
+                .addMigrations(MIGRATION_2_3)
                 .fallbackToDestructiveMigration() // data bisa dibangun ulang lewat scan
                 .build().also { instance = it }
         }

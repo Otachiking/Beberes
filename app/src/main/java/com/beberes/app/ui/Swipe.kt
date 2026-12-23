@@ -66,6 +66,7 @@ fun SwipeContent(
     items: List<MediaItemEntity>,
     onDone: (trash: List<MediaItemEntity>, keptIds: List<Long>) -> Unit,
     onPreview: (MediaItemEntity) -> Unit,
+    reasonOf: (MediaItemEntity) -> String,
 ) {
     var index by remember { mutableIntStateOf(0) }
     val trash = remember { mutableStateListOf<MediaItemEntity>() }
@@ -121,6 +122,9 @@ fun SwipeContent(
             }
         }
         Text(item.name, style = MaterialTheme.typography.titleSmall)
+        reasonOf(item).takeIf { it.isNotEmpty() }?.let {
+            Text("Alasan: $it", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
+        }
         Text(
             "${formatSize(item.size)} · ${DateFormat.getDateInstance().format(Date(item.dateTaken))} · ${item.folder}",
             style = MaterialTheme.typography.bodySmall,

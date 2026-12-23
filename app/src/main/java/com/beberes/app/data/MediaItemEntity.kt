@@ -51,7 +51,7 @@ interface MediaDao {
     )
     suspend fun dupCandidates(types: List<String>): List<MediaItemEntity>
 
-    @Query("SELECT * FROM media_item WHERE type = 'image' AND id NOT IN (SELECT id FROM analysis)")
+    @Query("SELECT * FROM media_item WHERE type = 'image' AND (id NOT IN (SELECT id FROM analysis) OR id NOT IN (SELECT id FROM photo_hash))")
     suspend fun unanalyzed(): List<MediaItemEntity>
 
     @androidx.room.Insert(onConflict = androidx.room.OnConflictStrategy.REPLACE)
@@ -59,6 +59,24 @@ interface MediaDao {
 
     @Query("DELETE FROM analysis WHERE id NOT IN (SELECT id FROM media_item)")
     suspend fun pruneAnalysis()
+
+    @androidx.room.Insert(onConflict = androidx.room.OnConflictStrategy.REPLACE)
+    suspend fun putPhotoHashes(list: List<PhotoHash>)
+
+    @Query("DELETE FROM photo_hash WHERE id NOT IN (SELECT id FROM media_item)")
+    suspend fun prunePhotoHashes()
+
+    @Query("SELECT p.id, p.dhash, COALESCE(a.blur, 0.0) AS blur, m.size FROM photo_hash p JOIN media_item m ON m.id = p.id LEFT JOIN analysis a ON a.id = p.id WHERE NOT (m.folder LIKE '%Screenshot%' OR m.name LIKE 'Screenshot%' OR m.name LIKE 'Screen_Shot%' OR m.name LIKE 'Screen Shot%')")
+    suspend fun nearDupCandidates(): List<NearDupRow>
+
+    @Query("DELETE FROM near_dup")
+    suspend fun clearNearDups()
+
+    @androidx.room.Insert(onConflict = androidx.room.OnConflictStrategy.REPLACE)
+    suspend fun putNearDups(list: List<NearDup>)
+
+    @Query("DELETE FROM near_dup WHERE id NOT IN (SELECT id FROM media_item)")
+    suspend fun pruneNearDups()
 
     @Query("SELECT * FROM dup_hash")
     suspend fun allHashes(): List<DupHash>
@@ -109,7 +127,21 @@ data class Kept(@PrimaryKey val id: Long)
 @Entity(tableName = "analysis")
 data class Analysis(@PrimaryKey val id: Long, val dateModified: Long, val blur: Double, val brightness: Double)
 
-@Database(entities = [MediaItemEntity::class, DupHash::class, Kept::class, Analysis::class], version = 3, exportSchema = false)
+/** Difference hash 64-bit untuk deteksi foto mirip (near-duplicate). */
+@Entity(tableName = "photo_hash")
+data class PhotoHash(@PrimaryKey val id: Long, val dateModified: Long, val dhash: Long)
+
+/** Hasil pengelompokan foto mirip. isKeeper = true berarti paling tajam (dipertahankan). */
+@Entity(tableName = "near_dup", indices = [Index("groupId")])
+data class NearDup(@PrimaryKey val id: Long, val groupId: Long, val isKeeper: Boolean)
+
+data class NearDupRow(val id: Long, val dhash: Long, val blur: Double, val size: Long)
+
+@Database(
+    entities = [MediaItemEntity::class, DupHash::class, Kept::class, Analysis::class, PhotoHash::class, NearDup::class],
+    version = 4,
+    exportSchema = false,
+)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun mediaDao(): MediaDao
 
@@ -124,9 +156,23 @@ abstract class AppDatabase : RoomDatabase() {
                 )
             }
         }
+
+        private val MIGRATION_3_4 = object : androidx.room.migration.Migration(3, 4) {
+            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `photo_hash` (`id` INTEGER NOT NULL, `dateModified` INTEGER NOT NULL, " +
+                        "`dhash` INTEGER NOT NULL, PRIMARY KEY(`id`))"
+                )
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `near_dup` (`id` INTEGER NOT NULL, `groupId` INTEGER NOT NULL, " +
+                        "`isKeeper` INTEGER NOT NULL, PRIMARY KEY(`id`))"
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_near_dup_groupId` ON `near_dup` (`groupId`)")
+            }
+        }
         fun get(context: Context): AppDatabase = instance ?: synchronized(this) {
             instance ?: Room.databaseBuilder(context.applicationContext, AppDatabase::class.java, "beberes.db")
-                .addMigrations(MIGRATION_2_3)
+                .addMigrations(MIGRATION_2_3, MIGRATION_3_4)
                 .fallbackToDestructiveMigration() // data bisa dibangun ulang lewat scan
                 .build().also { instance = it }
         }

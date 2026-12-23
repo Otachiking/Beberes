@@ -144,6 +144,8 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
         dao.pruneHashes()
         dao.pruneKept()
         dao.pruneAnalysis()
+        dao.prunePhotoHashes()
+        dao.pruneNearDups()
         _state.update { it.copy(scanning = false) }
         refreshCards()
         _state.value.detail?.let { reload(it) }

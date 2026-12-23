@@ -28,6 +28,11 @@ val DefaultGroups = listOf(
             "AND id NOT IN (SELECT MIN(id) FROM dup_hash GROUP BY hash))",
         reason = "Salinan identik dari file lain",
     ),
+    GroupSpec(
+        "near_dup", "Foto mirip (terbaik dipertahankan)", listOf("image"),
+        extraWhere = "id IN (SELECT id FROM near_dup WHERE isKeeper = 0)",
+        reason = "Mirip dengan foto lain yang lebih tajam",
+    ),
     GroupSpec("screenshots", "Screenshot", listOf("image"), extraWhere = SCREENSHOT_SQL, reason = "Screenshot"),
     GroupSpec(
         "screenrec", "Rekam layar", listOf("video"),
@@ -48,6 +53,12 @@ val DefaultGroups = listOf(
     GroupSpec("camera", "Kamera", listOf("image", "video"), "DCIM/Camera%"),
     GroupSpec("download", "Download", listOf("image", "video", "audio"), "Download%"),
     GroupSpec("big_video", "Video besar (>150 MB)", listOf("video"), minSize = 150 * MB, reason = "Video berukuran besar"),
+    GroupSpec(
+        "high_bitrate_video", "Video boros ukuran (>20 Mbps)", listOf("video"),
+        minSize = 20 * MB,
+        extraWhere = "durationMs > 0 AND (size * 8000 / durationMs) > 20000000",
+        reason = "Bitrate tinggi (ukuran besar untuk durasinya)",
+    ),
     GroupSpec("big_any", "File besar (>15 MB)", listOf("image", "video", "audio"), minSize = 15 * MB, reason = "File berukuran besar"),
     GroupSpec("all_image", "Semua gambar", listOf("image")),
     GroupSpec("all_video", "Semua video", listOf("video")),
@@ -55,7 +66,7 @@ val DefaultGroups = listOf(
 )
 
 /** Urutan prioritas untuk sesi "Beresin 5 menit" (yang paling pasti sampah dulu). */
-val QuickSessionOrder = listOf("duplicates", "screenrec", "screenshots", "blurry", "dark", "big_video")
+val QuickSessionOrder = listOf("duplicates", "near_dup", "screenrec", "screenshots", "blurry", "dark", "high_bitrate_video", "big_video")
 const val QUICK_SESSION_SIZE = 40
 
 enum class DupScope(val label: String, val types: List<String>) {

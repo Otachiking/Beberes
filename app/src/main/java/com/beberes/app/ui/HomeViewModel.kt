@@ -8,6 +8,9 @@ import com.beberes.app.data.MediaItemEntity
 import com.beberes.app.data.MediaScanner
 import com.beberes.app.data.Stats
 import com.beberes.app.data.buildItemsQuery
+import com.beberes.app.data.buildStatQuery
+import com.beberes.app.data.DupScanner
+import com.beberes.app.data.Kept
 import com.beberes.app.domain.DefaultGroups
 import com.beberes.app.domain.GroupSpec
 import com.beberes.app.domain.SortField
@@ -33,6 +36,7 @@ data class DetailState(
     val matchCount: Int = 0,
     val matchSize: Long = 0,
     val selected: Set<Long> = emptySet(),
+    val swipe: Boolean = false,
 ) {
     val selectedItems get() = items.filter { it.id in selected }
 }
@@ -46,6 +50,7 @@ data class HomeState(
     val totalBytes: Long = 0,
     val message: String? = null,
     val canUndo: Boolean = false,
+    val dupProgress: String? = null,
 )
 
 class HomeViewModel(app: Application) : AndroidViewModel(app) {
@@ -61,7 +66,7 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
 
     private suspend fun refreshCards() {
         val cards = DefaultGroups.map { g ->
-            val s = dao.groupStat(g.types, g.folderLike, g.minSize, 0L, Long.MAX_VALUE)
+            val s = dao.stat(buildStatQuery(g, 0L, Long.MAX_VALUE))
             GroupCard(g, s.count, s.totalSize)
         }.filter { it.count > 0 }.sortedByDescending { it.totalSize }
         _state.update {
@@ -74,6 +79,8 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
     fun scan() = viewModelScope.launch {
         _state.update { it.copy(scanning = true) }
         dao.replaceAll(scanner.scan())
+        dao.pruneHashes()
+        dao.pruneKept()
         _state.update { it.copy(scanning = false) }
         refreshCards()
         _state.value.detail?.let { reload(it) }
@@ -120,6 +127,32 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
 
     fun dismissMessage() = _state.update { it.copy(message = null, canUndo = false) }
 
+    fun findDuplicates() = viewModelScope.launch {
+        if (_state.value.dupProgress != null) return@launch
+        _state.update { it.copy(dupProgress = "Menyiapkan...") }
+        runCatching {
+            DupScanner(getApplication(), dao).run { done, total ->
+                _state.update { it.copy(dupProgress = "Hash file $done/$total") }
+            }
+        }
+        _state.update { it.copy(dupProgress = null) }
+        refreshCards()
+    }
+
+    fun startSwipe() = _state.update { s -> s.copy(detail = s.detail?.copy(swipe = true)) }
+
+    fun finishSwipe(keptIds: List<Long>) = viewModelScope.launch {
+        if (keptIds.isNotEmpty()) dao.keep(keptIds.map { Kept(it) })
+        refreshCards()
+        _state.value.detail?.let { reload(it.copy(swipe = false, selected = emptySet())) }
+    }
+
+    fun resetKept() = viewModelScope.launch {
+        dao.resetKept()
+        _state.update { it.copy(message = "Keputusan Simpan direset") }
+        refreshCards()
+    }
+
     private fun change(f: (DetailState) -> DetailState) {
         _state.value.detail?.let { reload(f(it).copy(selected = emptySet())) }
     }
@@ -127,7 +160,7 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
     private fun reload(d: DetailState) = viewModelScope.launch {
         val (from, to) = d.time.range(ZonedDateTime.now())
         val g = d.spec
-        val stat = dao.groupStat(g.types, g.folderLike, g.minSize, from, to)
+        val stat = dao.stat(buildStatQuery(g, from, to))
         val items = dao.items(buildItemsQuery(g, from, to, d.sort, d.ascending, d.batch))
         _state.update { it.copy(detail = d.copy(items = items, matchCount = stat.count, matchSize = stat.totalSize)) }
     }

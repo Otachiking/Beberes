@@ -19,5 +19,7 @@ adb install -r app\build\outputs\apk\debug\app-debug.apk
 Scaffold awal: izin media, scan MediaStore ke Room, Home menampilkan statistik per tipe dan folder terbesar.
 
 ## Changelog
+- **0.3 (Sprint 3):** duplikat exact (SHA-1, cache), deteksi screenshot & rekam layar lebih akurat, mode swipe (kiri Trash, kanan Simpan), reset keputusan Simpan.
 - **0.2 (Sprint 2):** preview (ketuk), multi-select (tahan), Trash batch + Undo, statistik harian + total.
 - **0.1 (Sprint 1):** kartu grup, filter waktu, sort, batch 50/100/500/semua, thumbnail grid.
+

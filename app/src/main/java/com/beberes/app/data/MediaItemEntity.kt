@@ -42,12 +42,29 @@ interface MediaDao {
     @Query("SELECT folder, COUNT(*) AS count, COALESCE(SUM(size),0) AS totalSize FROM media_item GROUP BY folder ORDER BY totalSize DESC LIMIT :limit")
     suspend fun topFolders(limit: Int): List<FolderStat>
 
-    @Query(
-        "SELECT COUNT(*) AS count, COALESCE(SUM(size),0) AS totalSize FROM media_item " +
-            "WHERE type IN (:types) AND folder LIKE :folderLike AND size >= :minSize " +
-            "AND dateTaken >= :from AND dateTaken < :to"
-    )
-    suspend fun groupStat(types: List<String>, folderLike: String, minSize: Long, from: Long, to: Long): CountSize
+    @androidx.room.RawQuery
+    suspend fun stat(query: androidx.sqlite.db.SupportSQLiteQuery): CountSize
+
+    @Query("SELECT * FROM media_item WHERE size > 0 AND size IN (SELECT size FROM media_item GROUP BY size HAVING COUNT(*) > 1)")
+    suspend fun dupCandidates(): List<MediaItemEntity>
+
+    @Query("SELECT * FROM dup_hash")
+    suspend fun allHashes(): List<DupHash>
+
+    @androidx.room.Insert(onConflict = androidx.room.OnConflictStrategy.REPLACE)
+    suspend fun putHashes(list: List<DupHash>)
+
+    @Query("DELETE FROM dup_hash WHERE id NOT IN (SELECT id FROM media_item)")
+    suspend fun pruneHashes()
+
+    @androidx.room.Insert(onConflict = androidx.room.OnConflictStrategy.REPLACE)
+    suspend fun keep(list: List<Kept>)
+
+    @Query("DELETE FROM kept WHERE id NOT IN (SELECT id FROM media_item)")
+    suspend fun pruneKept()
+
+    @Query("DELETE FROM kept")
+    suspend fun resetKept()
 
     @androidx.room.RawQuery
     suspend fun items(query: androidx.sqlite.db.SupportSQLiteQuery): List<MediaItemEntity>
@@ -68,7 +85,15 @@ interface MediaDao {
     }
 }
 
-@Database(entities = [MediaItemEntity::class], version = 1, exportSchema = false)
+/** Cache hash isi file untuk deteksi duplikat exact. Valid selama size & dateModified sama. */
+@Entity(tableName = "dup_hash", indices = [Index("hash")])
+data class DupHash(@PrimaryKey val id: Long, val size: Long, val dateModified: Long, val hash: String)
+
+/** Item yang user putuskan "Simpan" (swipe kanan); tidak direkomendasikan lagi. */
+@Entity(tableName = "kept")
+data class Kept(@PrimaryKey val id: Long)
+
+@Database(entities = [MediaItemEntity::class, DupHash::class, Kept::class], version = 2, exportSchema = false)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun mediaDao(): MediaDao
 
@@ -76,6 +101,7 @@ abstract class AppDatabase : RoomDatabase() {
         @Volatile private var instance: AppDatabase? = null
         fun get(context: Context): AppDatabase = instance ?: synchronized(this) {
             instance ?: Room.databaseBuilder(context.applicationContext, AppDatabase::class.java, "beberes.db")
+                .fallbackToDestructiveMigration() // data bisa dibangun ulang lewat scan
                 .build().also { instance = it }
         }
     }

@@ -26,6 +26,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -61,7 +62,10 @@ fun MessageBanner(message: String?, canUndo: Boolean, onUndo: () -> Unit, onDism
 }
 
 @Composable
-fun HomeContent(state: HomeState, granted: Boolean, onScan: () -> Unit, onOpen: (GroupCard) -> Unit) {
+fun HomeContent(
+    state: HomeState, granted: Boolean, onScan: () -> Unit, onOpen: (GroupCard) -> Unit,
+    onFindDup: () -> Unit, onResetKept: () -> Unit,
+) {
     LazyColumn(
         Modifier.fillMaxSize().padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -76,10 +80,17 @@ fun HomeContent(state: HomeState, granted: Boolean, onScan: () -> Unit, onOpen: 
             }
         }
         item {
-            Button(onClick = onScan, enabled = !state.scanning) {
-                Text(if (state.scanning) "Scanning..." else if (granted) "Scan ulang" else "Beri izin & scan")
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Button(onClick = onScan, enabled = !state.scanning) {
+                    Text(if (state.scanning) "Scanning..." else if (granted) "Scan ulang" else "Beri izin & scan")
+                }
+                OutlinedButton(onClick = onFindDup, enabled = granted && state.dupProgress == null) {
+                    Text("Cari duplikat")
+                }
             }
         }
+        state.dupProgress?.let { item { Text(it) } }
+        item { TextButton(onClick = onResetKept) { Text("Reset keputusan Simpan") } }
         if (state.cards.isEmpty() && !state.scanning) {
             item { Text("Belum ada data. Tekan scan.") }
         }
@@ -111,6 +122,7 @@ class DetailActions(
     val onSelectAll: () -> Unit,
     val onClear: () -> Unit,
     val onTrash: () -> Unit,
+    val onSwipe: () -> Unit,
 )
 
 @Composable
@@ -128,6 +140,9 @@ fun DetailContent(d: DetailState, a: DetailActions) {
                     Text(d.spec.title, style = MaterialTheme.typography.headlineSmall)
                     Text("Menampilkan ${d.items.size} dari ${d.matchCount} item (${formatSize(d.matchSize)})")
                     Text("Ketuk = preview, tahan = pilih", style = MaterialTheme.typography.bodySmall)
+                    if (d.items.isNotEmpty()) {
+                        Button(onClick = a.onSwipe) { Text("Mode swipe (${d.items.size} item)") }
+                    }
                     ChipRow(TimeFilter.entries, d.time, { it.label }, a.onTime)
                     ChipRow(BatchOptions, d.batch, { it?.let { n -> "Top $n" } ?: "Semua" }, a.onBatch)
                     ChipRow(

@@ -33,6 +33,7 @@ import com.beberes.app.ui.DetailContent
 import com.beberes.app.ui.HomeContent
 import com.beberes.app.ui.HomeViewModel
 import com.beberes.app.ui.MessageBanner
+import com.beberes.app.ui.SwipeContent
 
 class MainActivity : ComponentActivity() {
     private val vm: HomeViewModel by viewModels()
@@ -74,6 +75,18 @@ class MainActivity : ComponentActivity() {
                                     state, granted,
                                     onScan = { if (granted) vm.scan() else permLauncher.launch(permissions) },
                                     onOpen = { vm.open(it.spec) },
+                                    onFindDup = vm::findDuplicates,
+                                    onResetKept = vm::resetKept,
+                                )
+                            } else if (detail.swipe) {
+                                BackHandler { vm.finishSwipe(emptyList()) }
+                                SwipeContent(
+                                    detail.items,
+                                    onDone = { toTrash, kept ->
+                                        vm.finishSwipe(kept)
+                                        if (toTrash.isNotEmpty()) trash(toTrash)
+                                    },
+                                    onPreview = ::preview,
                                 )
                             } else {
                                 DetailContent(
@@ -83,6 +96,7 @@ class MainActivity : ComponentActivity() {
                                         onSort = vm::setSort, onPreview = ::preview, onToggle = vm::toggleSelect,
                                         onSelectAll = vm::selectAllShown, onClear = vm::clearSelection,
                                         onTrash = { trash(detail.selectedItems) },
+                                        onSwipe = vm::startSwipe,
                                     ),
                                 )
                             }

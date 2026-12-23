@@ -14,10 +14,15 @@ import com.beberes.app.data.DupScanner
 import com.beberes.app.data.Kept
 import com.beberes.app.data.TypeStat
 import com.beberes.app.data.QualityScanner
+import com.beberes.app.data.Settings
+import com.beberes.app.domain.BLUR_THRESHOLD
+import com.beberes.app.domain.DARK_THRESHOLD
 import com.beberes.app.domain.DupScope
+import com.beberes.app.domain.NEAR_DUP_MAX_DISTANCE
 import com.beberes.app.domain.QUICK_SESSION_SIZE
 import com.beberes.app.domain.QuickSessionOrder
 import com.beberes.app.domain.DefaultGroups
+import com.beberes.app.domain.defaultGroups
 import com.beberes.app.domain.GroupSpec
 import com.beberes.app.domain.SortField
 import com.beberes.app.domain.TimeFilter
@@ -71,13 +76,20 @@ data class HomeState(
     val trashSize: Long = 0,
     val freedBytes: Long = 0,
     val trash: TrashState? = null,
+    val blurThreshold: Float = BLUR_THRESHOLD.toFloat(),
+    val darkThreshold: Float = DARK_THRESHOLD.toFloat(),
+    val nearDupDistance: Int = NEAR_DUP_MAX_DISTANCE,
 )
 
 class HomeViewModel(app: Application) : AndroidViewModel(app) {
     private val dao = AppDatabase.get(app).mediaDao()
     private val scanner = MediaScanner(app)
     private val stats = Stats(app)
+    private val settings = Settings(app)
     private var lastTrashed: List<MediaItemEntity> = emptyList()
+
+    private fun currentGroups(): List<GroupSpec> =
+        defaultGroups(settings.blurThreshold.toDouble(), settings.darkThreshold.toDouble())
 
     private val _state = MutableStateFlow(HomeState())
     val state: StateFlow<HomeState> = _state.asStateFlow()
@@ -85,7 +97,7 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
     init { loadCards() }
 
     private suspend fun refreshCards() {
-        val cards = DefaultGroups.map { g ->
+        val cards = currentGroups().map { g ->
             val s = dao.stat(buildStatQuery(g, 0L, Long.MAX_VALUE))
             GroupCard(g, s.count, s.totalSize)
         }.filter { it.count > 0 }.sortedByDescending { it.totalSize }
@@ -96,6 +108,9 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
                 totalItems = stats.totalItems, totalBytes = stats.totalBytes,
                 typeStats = dao.typeStats(), trashCount = trashed.size, trashSize = trashed.sumOf { t -> t.size },
                 freedBytes = stats.freedBytes,
+                blurThreshold = settings.blurThreshold,
+                darkThreshold = settings.darkThreshold,
+                nearDupDistance = settings.nearDupDistance,
             )
         }
     }
@@ -211,7 +226,7 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
         if (_state.value.qualityProgress != null) return@launch
         _state.update { it.copy(qualityProgress = "Menyiapkan...") }
         runCatching {
-            QualityScanner(getApplication(), dao).run { done, total ->
+            QualityScanner(getApplication(), dao).run(settings.nearDupDistance) { done, total ->
                 _state.update { it.copy(qualityProgress = "Analisis foto $done/$total") }
             }
         }
@@ -219,13 +234,28 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
         refreshCards()
     }
 
+    fun updateThresholds(blur: Float, dark: Float, nearDup: Int) = viewModelScope.launch {
+        val needRecluster = nearDup != settings.nearDupDistance
+        settings.blurThreshold = blur
+        settings.darkThreshold = dark
+        settings.nearDupDistance = nearDup
+        if (needRecluster) {
+            _state.update { it.copy(qualityProgress = "Mengelompokkan ulang foto mirip...") }
+            runCatching { QualityScanner.recluster(dao, nearDup) }
+            _state.update { it.copy(qualityProgress = null) }
+        }
+        refreshCards()
+        _state.update { it.copy(message = "Ambang diperbarui") }
+    }
+
     /** "Beresin 5 menit": antrean kecil dari grup yang paling pasti sampah, langsung masuk mode swipe. */
     fun quickSession() = viewModelScope.launch {
         val picked = LinkedHashMap<Long, MediaItemEntity>()
         val reasons = HashMap<Long, String>()
+        val groups = currentGroups()
         for (id in QuickSessionOrder) {
             if (picked.size >= QUICK_SESSION_SIZE) break
-            val g = DefaultGroups.first { it.id == id }
+            val g = groups.first { it.id == id }
             val found = dao.items(buildItemsQuery(g, 0L, Long.MAX_VALUE, SortField.SIZE, false, QUICK_SESSION_SIZE))
             for (m in found) {
                 if (picked.size >= QUICK_SESSION_SIZE) break

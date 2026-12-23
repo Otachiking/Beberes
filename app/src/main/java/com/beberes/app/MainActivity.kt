@@ -34,6 +34,7 @@ import com.beberes.app.ui.HomeContent
 import com.beberes.app.ui.HomeViewModel
 import com.beberes.app.ui.MessageBanner
 import com.beberes.app.ui.PreviewDialog
+import com.beberes.app.ui.SettingsDialog
 import com.beberes.app.ui.SwipeContent
 import com.beberes.app.ui.TrashActions
 import com.beberes.app.ui.TrashContent
@@ -71,6 +72,7 @@ class MainActivity : ComponentActivity() {
                     var granted by remember { mutableStateOf(hasPermission()) }
                     var previewItem by remember { mutableStateOf<MediaItemEntity?>(null) }
                     var previewBadge by remember { mutableStateOf<String?>(null) }
+                    var showSettings by remember { mutableStateOf(false) }
                     val permLauncher = rememberLauncherForActivityResult(
                         ActivityResultContracts.RequestMultiplePermissions()
                     ) { granted = hasPermission(); if (granted) vm.scan() }
@@ -109,6 +111,7 @@ class MainActivity : ComponentActivity() {
                                     onQuality = vm::analyzeQuality,
                                     onDupScope = vm::setDupScope,
                                     onOpenTrash = vm::openTrash,
+                                    onOpenSettings = { showSettings = true },
                                 )
                             } else if (detail.swipe) {
                                 BackHandler { vm.finishSwipe(emptyList()) }
@@ -138,14 +141,32 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                     previewItem?.let { item ->
+                        val keeper = if (previewBadge == null) detail?.keeperById?.get(item.id) else null
                         PreviewDialog(
                             item = item,
                             badge = previewBadge,
+                            keeper = keeper,
+                            onViewKeeper = { k ->
+                                previewBadge = "PEMBANDING (DIPERTAHANKAN)"
+                                previewItem = k
+                            },
                             onDismiss = { previewItem = null; previewBadge = null },
                             onOpenExternal = {
                                 previewItem = null
                                 previewBadge = null
                                 previewExternal(it)
+                            },
+                        )
+                    }
+                    if (showSettings) {
+                        SettingsDialog(
+                            initialBlur = state.blurThreshold,
+                            initialDark = state.darkThreshold,
+                            initialNearDup = state.nearDupDistance,
+                            onDismiss = { showSettings = false },
+                            onSave = { b, d, n ->
+                                showSettings = false
+                                vm.updateThresholds(b, d, n)
                             },
                         )
                     }

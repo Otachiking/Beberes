@@ -2,7 +2,7 @@
 
 Satu tempat buat mantau apa yang sudah beres, apa yang berikutnya, dan apa yang masuk backlog.
 
-## Selesai (v0.1 – v0.8)
+## Selesai (v0.1 – v0.9)
 - [x] **0.0 Scaffold:** Kotlin + Compose, Room, scanner `MediaStore` (image, video, audio), izin `READ_MEDIA_*`
 - [x] **0.1 Sprint 1:** Kartu Keputusan (grup), filter waktu, sort (Tanggal/Nama/Ukuran), batch 50/100/500/Semua, grid thumbnail
 - [x] **0.2 Sprint 2:** Preview, multi-select (tahan), Trash batch + Undo, statistik harian + total
@@ -12,9 +12,9 @@ Satu tempat buat mantau apa yang sudah beres, apa yang berikutnya, dan apa yang 
 - [x] **0.6 Sprint 6:** Preview bawaan ringan (foto, video, audio — 0 library tambahan), histori harian per tanggal (expandable di Home), `docs/TODO.md`
 - [x] **0.7 Sprint 7:** Near-duplicate foto (**dHash 64-bit** + auto-pilih paling tajam sebagai keeper), kartu **Video boros ukuran (>20 Mbps)**
 - [x] **0.8 Sprint 8:** Kontrol video full-width (nyaman di portrait & landscape, -5d/Putar-Jeda/+5d), **preview item di halaman Trash** (ketuk = preview, tahan = pilih), tampilkan **pembanding/asli** untuk duplikat exact & foto mirip + tombol **Lihat asli**
+- [x] **0.9 Sprint 9:** Tombol **Lihat asli** (pembanding) juga muncul di dialog preview grid & fix query SQL `exactDupKeepers`, tombol Trash `"Hapus permanen"` → `"Hapus"`, dialog **Atur ambang deteksi** (slider buram/gelap/mirip dHash + recluster instan)
 
-## Berikutnya (kandidat sprint 8+)
-- [ ] **Kalibrasi ambang buram/gelap/mirip** berdasarkan hasil tes di HP (atau slider sensitivitas)
+## Berikutnya (kandidat sprint 10+)
 - [ ] **Scan duplikat dokumen** (PDF/DOCX — butuh izin opsional `MANAGE_EXTERNAL_STORAGE` hanya saat menu dibuka)
 - [ ] **Skor confidence numerik** per item & urutan otomatis paling yakin sampah
 - [ ] **Keystore rilis pribadi** (ganti debug signing key sebelum APK dibagikan)

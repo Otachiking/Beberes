@@ -19,6 +19,7 @@ adb install -r app\build\outputs\apk\debug\app-debug.apk
 Scaffold awal: izin media, scan MediaStore ke Room, Home menampilkan statistik per tipe dan folder terbesar.
 
 ## Changelog
+- **0.9 (Sprint 9):** tombol 'Lihat asli' (pembanding) juga muncul di dialog preview grid + fix query SQL exactDupKeepers, tombol Trash 'Hapus permanen' -> 'Hapus', dialog 'Atur ambang deteksi' (buram/gelap/mirip dHash + recluster instan).
 - **0.8 (Sprint 8):** kontrol video full-width (nyaman di portrait & landscape, -5d/Putar-Jeda/+5d), preview item di layar Trash (ketuk = preview, tahan = pilih), info pembanding + tombol 'Lihat asli' untuk duplikat & foto mirip.
 - **0.7 (Sprint 7):** near-duplicate foto (dHash 64-bit + auto-pilih paling tajam), kartu Video boros ukuran (>20 Mbps).
 - **0.6 (Sprint 6):** preview bawaan foto/video/audio (tanpa library tambahan), histori harian per tanggal di Home, docs/TODO.md.
@@ -27,6 +28,7 @@ Scaffold awal: izin media, scan MediaStore ke Room, Home menampilkan statistik p
 - **0.3 (Sprint 3):** duplikat exact (SHA-1, cache), deteksi screenshot & rekam layar lebih akurat, mode swipe (kiri Trash, kanan Simpan), reset keputusan Simpan.
 - **0.2 (Sprint 2):** preview (ketuk), multi-select (tahan), Trash batch + Undo, statistik harian + total.
 - **0.1 (Sprint 1):** kartu grup, filter waktu, sort, batch 50/100/500/semua, thumbnail grid.
+
 
 
 

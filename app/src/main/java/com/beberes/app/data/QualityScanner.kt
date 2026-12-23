@@ -21,7 +21,7 @@ import kotlinx.coroutines.withContext
  */
 class QualityScanner(private val context: Context, private val dao: MediaDao) {
 
-    suspend fun run(onProgress: (done: Int, total: Int) -> Unit) = withContext(Dispatchers.IO) {
+    suspend fun run(maxDistance: Int, onProgress: (done: Int, total: Int) -> Unit) = withContext(Dispatchers.IO) {
         val todo = dao.unanalyzed()
         var done = 0
         todo.chunked(32).forEach { chunk ->
@@ -33,16 +33,22 @@ class QualityScanner(private val context: Context, private val dao: MediaDao) {
         }
         dao.pruneAnalysis()
         dao.prunePhotoHashes()
+        recluster(dao, maxDistance)
+    }
 
-        val candidates = dao.nearDupCandidates().map {
-            NearDupCandidate(id = it.id, dhash = it.dhash, blur = it.blur, size = it.size)
+    companion object {
+        /** Kelompokkan ulang foto mirip dari cache photo_hash tanpa decode ulang gambar. */
+        suspend fun recluster(dao: MediaDao, maxDistance: Int) = withContext(Dispatchers.IO) {
+            val candidates = dao.nearDupCandidates().map {
+                NearDupCandidate(id = it.id, dhash = it.dhash, blur = it.blur, size = it.size)
+            }
+            val clustered = clusterNearDuplicates(candidates, maxDistance)
+            dao.clearNearDups()
+            clustered.chunked(500).forEach { chunk ->
+                dao.putNearDups(chunk.map { NearDup(it.id, it.groupId, it.isKeeper) })
+            }
+            dao.pruneNearDups()
         }
-        val clustered = clusterNearDuplicates(candidates)
-        dao.clearNearDups()
-        clustered.chunked(500).forEach { chunk ->
-            dao.putNearDups(chunk.map { NearDup(it.id, it.groupId, it.isKeeper) })
-        }
-        dao.pruneNearDups()
     }
 
     private fun analyze(item: MediaItemEntity): Pair<Analysis, PhotoHash?> {

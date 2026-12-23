@@ -61,6 +61,8 @@ fun PreviewDialog(
     onDismiss: () -> Unit,
     onOpenExternal: (MediaItemEntity) -> Unit,
     badge: String? = null,
+    keeper: MediaItemEntity? = null,
+    onViewKeeper: (MediaItemEntity) -> Unit = {},
 ) {
     Dialog(
         onDismissRequest = onDismiss,
@@ -93,6 +95,22 @@ fun PreviewDialog(
                     "${formatSize(item.size)} · ${DateFormat.getDateInstance().format(Date(item.dateTaken))}\n${item.folder}",
                     style = MaterialTheme.typography.bodySmall,
                 )
+                keeper?.let { k ->
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            "Asli: ${k.name} (${formatSize(k.size)})",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.primary,
+                            maxLines = 1,
+                            modifier = Modifier.weight(1f),
+                        )
+                        TextButton(onClick = { onViewKeeper(k) }) { Text("Lihat asli") }
+                    }
+                }
                 Row(
                     Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,

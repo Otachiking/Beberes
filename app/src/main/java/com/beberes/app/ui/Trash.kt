@@ -101,7 +101,7 @@ fun TrashContent(t: TrashState, a: TrashActions) {
                     Text("Trash", style = MaterialTheme.typography.headlineSmall)
                     Text("${t.items.size} item, ${formatSize(t.items.sumOf { it.size })}")
                     Text(
-                        "Item di sini belum membebaskan ruang. Android menghapusnya permanen otomatis setelah ±30 hari. " +
+                        "Item di sini belum membebaskan ruang. Android menghapusnya otomatis setelah ±30 hari. " +
                             "Ketuk = preview, tahan = pilih.",
                         style = MaterialTheme.typography.bodySmall,
                     )
@@ -127,7 +127,7 @@ fun TrashContent(t: TrashState, a: TrashActions) {
                     onClick = a.onDelete,
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
                     modifier = Modifier.weight(1f),
-                ) { Text("Hapus permanen (${formatSize(sel.sumOf { it.size })})") }
+                ) { Text("Hapus (${formatSize(sel.sumOf { it.size })})") }
             }
         }
     }

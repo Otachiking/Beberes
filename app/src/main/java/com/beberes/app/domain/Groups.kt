@@ -20,7 +20,12 @@ private const val MB = 1024L * 1024
 const val SCREENSHOT_SQL =
     "folder LIKE '%Screenshot%' OR name LIKE 'Screenshot%' OR name LIKE 'Screen_Shot%' OR name LIKE 'Screen Shot%'"
 
-val DefaultGroups = listOf(
+val DefaultGroups = defaultGroups()
+
+fun defaultGroups(
+    blurThreshold: Double = BLUR_THRESHOLD,
+    darkThreshold: Double = DARK_THRESHOLD,
+): List<GroupSpec> = listOf(
     GroupSpec(
         "duplicates", "Duplikat exact (salinan, aslinya dipertahankan)", listOf("image", "video", "audio"),
         extraWhere = "id IN (SELECT id FROM dup_hash WHERE hash IN " +
@@ -41,12 +46,12 @@ val DefaultGroups = listOf(
     ),
     GroupSpec(
         "blurry", "Foto buram", listOf("image"),
-        extraWhere = "id IN (SELECT id FROM analysis WHERE blur < $BLUR_THRESHOLD) AND NOT ($SCREENSHOT_SQL)",
+        extraWhere = "id IN (SELECT id FROM analysis WHERE blur < $blurThreshold) AND NOT ($SCREENSHOT_SQL)",
         reason = "Terdeteksi buram (kurang tajam)",
     ),
     GroupSpec(
         "dark", "Foto terlalu gelap", listOf("image"),
-        extraWhere = "id IN (SELECT id FROM analysis WHERE brightness < $DARK_THRESHOLD) AND NOT ($SCREENSHOT_SQL)",
+        extraWhere = "id IN (SELECT id FROM analysis WHERE brightness < $darkThreshold) AND NOT ($SCREENSHOT_SQL)",
         reason = "Terdeteksi terlalu gelap",
     ),
     GroupSpec("whatsapp", "WhatsApp", listOf("image", "video", "audio"), "%WhatsApp%", reason = "Media WhatsApp"),

@@ -79,7 +79,7 @@ interface MediaDao {
     suspend fun pruneNearDups()
 
     @Query(
-        "SELECT d.id AS dupId, (SELECT MIN(d2.id) FROM dup_hash d2 WHERE d2.hash = d.hash) AS keeperId " +
+        "SELECT d.id AS dupId, (SELECT MIN(d2.id) FROM dup_hash d2 JOIN media_item m2 ON m2.id = d2.id WHERE d2.hash = d.hash) AS keeperId " +
             "FROM dup_hash d WHERE d.id IN (:dupIds)"
     )
     suspend fun exactDupKeepers(dupIds: List<Long>): List<KeeperPair>

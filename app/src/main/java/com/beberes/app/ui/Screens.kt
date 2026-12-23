@@ -78,12 +78,18 @@ fun HomeContent(
     state: HomeState, granted: Boolean, onScan: () -> Unit, onOpen: (GroupCard) -> Unit,
     onFindDup: () -> Unit, onResetKept: () -> Unit,
     onQuick: () -> Unit, onQuality: () -> Unit, onDupScope: (DupScope) -> Unit, onOpenTrash: () -> Unit,
+    onOpenSettings: () -> Unit,
 ) {
     LazyColumn(
         Modifier.fillMaxSize().padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        item { Text("Beberes", style = MaterialTheme.typography.headlineMedium) }
+        item {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Text("Beberes", style = MaterialTheme.typography.headlineMedium)
+                TextButton(onClick = onOpenSettings) { Text("Atur ambang") }
+            }
+        }
         item {
             var showHistory by remember { mutableStateOf(false) }
             Card(onClick = { showHistory = !showHistory }, modifier = Modifier.fillMaxWidth()) {

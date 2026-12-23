@@ -47,8 +47,8 @@ val DefaultGroups = listOf(
     GroupSpec("whatsapp", "WhatsApp", listOf("image", "video", "audio"), "%WhatsApp%", reason = "Media WhatsApp"),
     GroupSpec("camera", "Kamera", listOf("image", "video"), "DCIM/Camera%"),
     GroupSpec("download", "Download", listOf("image", "video", "audio"), "Download%"),
-    GroupSpec("big_video", "Video besar (>200 MB)", listOf("video"), minSize = 200 * MB, reason = "Video berukuran besar"),
-    GroupSpec("big_any", "File besar (>50 MB)", listOf("image", "video", "audio"), minSize = 50 * MB, reason = "File berukuran besar"),
+    GroupSpec("big_video", "Video besar (>150 MB)", listOf("video"), minSize = 150 * MB, reason = "Video berukuran besar"),
+    GroupSpec("big_any", "File besar (>15 MB)", listOf("image", "video", "audio"), minSize = 15 * MB, reason = "File berukuran besar"),
     GroupSpec("all_image", "Semua gambar", listOf("image")),
     GroupSpec("all_video", "Semua video", listOf("video")),
     GroupSpec("all_audio", "Semua audio", listOf("audio")),
@@ -85,3 +85,4 @@ enum class SortField(val label: String, val column: String) {
 
 /** Pilihan batch; null = semua. */
 val BatchOptions: List<Int?> = listOf(50, 100, 500, null)
+

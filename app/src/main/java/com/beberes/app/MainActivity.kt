@@ -34,6 +34,8 @@ import com.beberes.app.ui.HomeContent
 import com.beberes.app.ui.HomeViewModel
 import com.beberes.app.ui.MessageBanner
 import com.beberes.app.ui.SwipeContent
+import com.beberes.app.ui.TrashActions
+import com.beberes.app.ui.TrashContent
 
 class MainActivity : ComponentActivity() {
     private val vm: HomeViewModel by viewModels()
@@ -51,6 +53,13 @@ class MainActivity : ComponentActivity() {
     private val restoreLauncher = registerForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) {
         if (it.resultCode == Activity.RESULT_OK) vm.onRestored()
     }
+    private var pendingTrashScreen: List<MediaItemEntity> = emptyList()
+    private val trashRestoreLauncher = registerForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) {
+        if (it.resultCode == Activity.RESULT_OK) vm.onTrashRestored(pendingTrashScreen)
+    }
+    private val deleteLauncher = registerForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) {
+        if (it.resultCode == Activity.RESULT_OK) vm.onPermanentlyDeleted(pendingTrashScreen)
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -64,13 +73,27 @@ class MainActivity : ComponentActivity() {
                     ) { granted = hasPermission(); if (granted) vm.scan() }
 
                     val detail = state.detail
-                    BackHandler(enabled = detail != null) {
+                    val trashScreen = state.trash
+                    BackHandler(enabled = trashScreen != null) {
+                        if (trashScreen!!.selected.isNotEmpty()) vm.trashClearSelection() else vm.closeTrash()
+                    }
+                    BackHandler(enabled = detail != null && trashScreen == null) {
                         if (detail!!.selected.isNotEmpty()) vm.clearSelection() else vm.close()
                     }
                     Column(Modifier.fillMaxSize().statusBarsPadding()) {
                         MessageBanner(state.message, state.canUndo, ::undo, vm::dismissMessage)
                         Column(Modifier.weight(1f)) {
-                            if (detail == null) {
+                            if (trashScreen != null) {
+                                TrashContent(
+                                    trashScreen,
+                                    TrashActions(
+                                        onBack = vm::closeTrash, onToggle = vm::toggleTrashSelect,
+                                        onSelectAll = vm::trashSelectAll, onClear = vm::trashClearSelection,
+                                        onRestore = { restoreFromTrash(trashScreen.selectedItems) },
+                                        onDelete = { deletePermanently(trashScreen.selectedItems) },
+                                    ),
+                                )
+                            } else if (detail == null) {
                                 HomeContent(
                                     state, granted,
                                     onScan = { if (granted) vm.scan() else permLauncher.launch(permissions) },
@@ -80,6 +103,7 @@ class MainActivity : ComponentActivity() {
                                     onQuick = vm::quickSession,
                                     onQuality = vm::analyzeQuality,
                                     onDupScope = vm::setDupScope,
+                                    onOpenTrash = vm::openTrash,
                                 )
                             } else if (detail.swipe) {
                                 BackHandler { vm.finishSwipe(emptyList()) }
@@ -124,6 +148,21 @@ class MainActivity : ComponentActivity() {
         pending = items
         val pi = MediaStore.createTrashRequest(contentResolver, items.map { Uri.parse(it.uri) }, true)
         trashLauncher.launch(IntentSenderRequest.Builder(pi.intentSender).build())
+    }
+
+    private fun restoreFromTrash(items: List<MediaItemEntity>) {
+        if (items.isEmpty()) return
+        pendingTrashScreen = items
+        val pi = MediaStore.createTrashRequest(contentResolver, items.map { Uri.parse(it.uri) }, false)
+        trashRestoreLauncher.launch(IntentSenderRequest.Builder(pi.intentSender).build())
+    }
+
+    /** Hapus permanen: dialog konfirmasi sistem, tidak bisa di-undo. */
+    private fun deletePermanently(items: List<MediaItemEntity>) {
+        if (items.isEmpty()) return
+        pendingTrashScreen = items
+        val pi = MediaStore.createDeleteRequest(contentResolver, items.map { Uri.parse(it.uri) })
+        deleteLauncher.launch(IntentSenderRequest.Builder(pi.intentSender).build())
     }
 
     private fun undo() {

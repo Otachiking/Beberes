@@ -12,6 +12,10 @@ class Stats(context: Context) {
     val totalItems: Int get() = prefs.getInt("total_items", 0)
     val totalBytes: Long get() = prefs.getLong("total_bytes", 0)
 
+    /** Byte yang benar-benar bebas (setelah Trash dikosongkan permanen). */
+    val freedBytes: Long get() = prefs.getLong("freed_bytes", 0)
+    fun recordFreed(bytes: Long) = prefs.edit().putLong("freed_bytes", freedBytes + bytes).apply()
+
     fun record(items: List<MediaItemEntity>) = add(items.size, items.sumOf { it.size })
     fun undo(items: List<MediaItemEntity>) = add(-items.size, -items.sumOf { it.size })
 

@@ -11,6 +11,7 @@ import com.beberes.app.data.buildItemsQuery
 import com.beberes.app.data.buildStatQuery
 import com.beberes.app.data.DupScanner
 import com.beberes.app.data.Kept
+import com.beberes.app.data.TypeStat
 import com.beberes.app.data.QualityScanner
 import com.beberes.app.domain.DupScope
 import com.beberes.app.domain.QUICK_SESSION_SIZE
@@ -46,6 +47,10 @@ data class DetailState(
     val selectedItems get() = items.filter { it.id in selected }
 }
 
+data class TrashState(val items: List<MediaItemEntity>, val selected: Set<Long> = emptySet()) {
+    val selectedItems get() = items.filter { it.id in selected }
+}
+
 data class HomeState(
     val scanning: Boolean = false,
     val cards: List<GroupCard> = emptyList(),
@@ -58,6 +63,11 @@ data class HomeState(
     val dupProgress: String? = null,
     val dupScope: DupScope = DupScope.IMAGE_VIDEO,
     val qualityProgress: String? = null,
+    val typeStats: List<TypeStat> = emptyList(),
+    val trashCount: Int = 0,
+    val trashSize: Long = 0,
+    val freedBytes: Long = 0,
+    val trash: TrashState? = null,
 )
 
 class HomeViewModel(app: Application) : AndroidViewModel(app) {
@@ -76,9 +86,51 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
             val s = dao.stat(buildStatQuery(g, 0L, Long.MAX_VALUE))
             GroupCard(g, s.count, s.totalSize)
         }.filter { it.count > 0 }.sortedByDescending { it.totalSize }
+        val trashed = runCatching { scanner.scanTrashed() }.getOrDefault(emptyList())
         _state.update {
-            it.copy(cards = cards, todayCount = stats.today, totalItems = stats.totalItems, totalBytes = stats.totalBytes)
+            it.copy(
+                cards = cards, todayCount = stats.today, totalItems = stats.totalItems, totalBytes = stats.totalBytes,
+                typeStats = dao.typeStats(), trashCount = trashed.size, trashSize = trashed.sumOf { t -> t.size },
+                freedBytes = stats.freedBytes,
+            )
         }
+    }
+
+    // --- Layar Trash ---
+    fun openTrash() = viewModelScope.launch {
+        _state.update { it.copy(trash = TrashState(scanner.scanTrashed())) }
+    }
+
+    fun closeTrash() = _state.update { it.copy(trash = null) }
+
+    fun toggleTrashSelect(id: Long) = trashSelection { if (id in it) it - id else it + id }
+    fun trashSelectAll() = trashSelection { _ -> _state.value.trash?.items?.map { it.id }?.toSet() ?: emptySet() }
+    fun trashClearSelection() = trashSelection { emptySet() }
+
+    private fun trashSelection(f: (Set<Long>) -> Set<Long>) = _state.update { s ->
+        s.copy(trash = s.trash?.let { it.copy(selected = f(it.selected)) })
+    }
+
+    /** Setelah user menyetujui restore dari layar Trash. */
+    fun onTrashRestored(items: List<MediaItemEntity>) = viewModelScope.launch {
+        stats.undo(items)
+        _state.update { it.copy(message = "${items.size} item dikembalikan") }
+        reloadTrashScreen()
+        scan()
+    }
+
+    /** Setelah user menyetujui hapus permanen: baru sekarang ruang benar-benar bebas. */
+    fun onPermanentlyDeleted(items: List<MediaItemEntity>) = viewModelScope.launch {
+        stats.recordFreed(items.sumOf { it.size })
+        _state.update {
+            it.copy(message = "${items.size} item dihapus permanen, ${formatSize(items.sumOf { i -> i.size })} bebas")
+        }
+        reloadTrashScreen()
+        refreshCards()
+    }
+
+    private suspend fun reloadTrashScreen() {
+        _state.update { it.copy(trash = it.trash?.let { _ -> TrashState(scanner.scanTrashed()) }) }
     }
 
     private fun loadCards() = viewModelScope.launch { refreshCards() }

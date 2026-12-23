@@ -1,15 +1,22 @@
 package com.beberes.app.data
 
+import android.content.ContentResolver
 import android.content.ContentUris
 import android.content.Context
+import android.os.Bundle
 import android.provider.MediaStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-/** Membaca seluruh image/video/audio dari MediaStore (tanpa MANAGE_EXTERNAL_STORAGE). */
+/** Membaca image/video/audio dari MediaStore (tanpa MANAGE_EXTERNAL_STORAGE). */
 class MediaScanner(private val context: Context) {
 
-    suspend fun scan(): List<MediaItemEntity> = withContext(Dispatchers.IO) {
+    suspend fun scan(): List<MediaItemEntity> = query(trashed = false)
+
+    /** Item yang sedang ada di Trash sistem. */
+    suspend fun scanTrashed(): List<MediaItemEntity> = query(trashed = true)
+
+    private suspend fun query(trashed: Boolean): List<MediaItemEntity> = withContext(Dispatchers.IO) {
         val uri = MediaStore.Files.getContentUri(MediaStore.VOLUME_EXTERNAL)
         val projection = arrayOf(
             MediaStore.Files.FileColumns._ID,
@@ -27,11 +34,16 @@ class MediaScanner(private val context: Context) {
         val image = MediaStore.Files.FileColumns.MEDIA_TYPE_IMAGE
         val video = MediaStore.Files.FileColumns.MEDIA_TYPE_VIDEO
         val audio = MediaStore.Files.FileColumns.MEDIA_TYPE_AUDIO
-        val selection = "${MediaStore.Files.FileColumns.MEDIA_TYPE} IN ($image,$video,$audio) " +
-            "AND ${MediaStore.MediaColumns.IS_TRASHED} = 0"
+        val args = Bundle().apply {
+            putString(
+                ContentResolver.QUERY_ARG_SQL_SELECTION,
+                "${MediaStore.Files.FileColumns.MEDIA_TYPE} IN ($image,$video,$audio)"
+            )
+            putInt(MediaStore.QUERY_ARG_MATCH_TRASHED, if (trashed) MediaStore.MATCH_ONLY else MediaStore.MATCH_EXCLUDE)
+        }
 
         val out = ArrayList<MediaItemEntity>()
-        context.contentResolver.query(uri, projection, selection, null, null)?.use { c ->
+        context.contentResolver.query(uri, projection, args, null)?.use { c ->
             val iId = c.getColumnIndexOrThrow(MediaStore.Files.FileColumns._ID)
             val iName = c.getColumnIndexOrThrow(MediaStore.Files.FileColumns.DISPLAY_NAME)
             val iSize = c.getColumnIndexOrThrow(MediaStore.Files.FileColumns.SIZE)

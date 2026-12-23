@@ -1,5 +1,14 @@
 package com.beberes.app.ui
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.graphicsLayer
+import com.beberes.app.data.TypeStat
 import android.net.Uri
 import android.util.Size
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -66,7 +75,7 @@ fun MessageBanner(message: String?, canUndo: Boolean, onUndo: () -> Unit, onDism
 fun HomeContent(
     state: HomeState, granted: Boolean, onScan: () -> Unit, onOpen: (GroupCard) -> Unit,
     onFindDup: () -> Unit, onResetKept: () -> Unit,
-    onQuick: () -> Unit, onQuality: () -> Unit, onDupScope: (DupScope) -> Unit,
+    onQuick: () -> Unit, onQuality: () -> Unit, onDupScope: (DupScope) -> Unit, onOpenTrash: () -> Unit,
 ) {
     LazyColumn(
         Modifier.fillMaxSize().padding(16.dp),
@@ -77,10 +86,23 @@ fun HomeContent(
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp)) {
                     Text("Hari ini: ${state.todayCount} item dibereskan", style = MaterialTheme.typography.titleMedium)
-                    Text("Total: ${state.totalItems} item, ${formatSize(state.totalBytes)} dibebaskan")
+                    Text("Total: ${state.totalItems} item dibereskan")
+                    Text("Dibebaskan permanen: ${formatSize(state.freedBytes)}")
                 }
             }
         }
+        item {
+            Card(onClick = onOpenTrash, modifier = Modifier.fillMaxWidth()) {
+                Row(Modifier.padding(16.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Trash", style = MaterialTheme.typography.titleMedium)
+                        Text("${state.trashCount} item, ${formatSize(state.trashSize)}")
+                    }
+                    Text("Buka >")
+                }
+            }
+        }
+        item { StoragePie(state.typeStats) }
         item {
             Button(onClick = onQuick, enabled = granted, modifier = Modifier.fillMaxWidth()) {
                 Text("Beresin 5 menit")
@@ -170,7 +192,7 @@ fun DetailContent(d: DetailState, a: DetailActions) {
                 }
             }
             items(d.items, key = { it.id }) { item ->
-                Thumb(item, item.id in d.selected, d.selected.isNotEmpty(), a.onPreview, a.onToggle)
+                Thumb(item, item.id in d.selected, d.selected.isNotEmpty(), a.onPreview, a.onToggle, Modifier.animateItem())
             }
         }
         if (d.selected.isNotEmpty()) {
@@ -203,14 +225,16 @@ private fun <T> ChipRow(options: List<T>, selected: T, label: (T) -> String, onS
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun Thumb(
+internal fun Thumb(
     item: MediaItemEntity,
     selected: Boolean,
     selectionMode: Boolean,
     onPreview: (MediaItemEntity) -> Unit,
     onToggle: (Long) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
+    val scale by animateFloatAsState(if (selected) 0.88f else 1f, label = "thumbScale")
     val bmp by produceState<ImageBitmap?>(null, item.uri) {
         value = withContext(Dispatchers.IO) {
             runCatching {
@@ -219,7 +243,7 @@ private fun Thumb(
         }
     }
     Box(
-        Modifier.fillMaxWidth().aspectRatio(1f).combinedClickable(
+        modifier.fillMaxWidth().aspectRatio(1f).graphicsLayer { scaleX = scale; scaleY = scale }.combinedClickable(
             onClick = { if (selectionMode) onToggle(item.id) else onPreview(item) },
             onLongClick = { onToggle(item.id) },
         ),

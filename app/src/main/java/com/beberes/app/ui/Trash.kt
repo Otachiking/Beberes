@@ -1,45 +1,67 @@
 package com.beberes.app.ui
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.DeleteForever
+import androidx.compose.material.icons.rounded.RestoreFromTrash
+import androidx.compose.material.icons.rounded.SelectAll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedCard
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.dp
+import com.beberes.app.data.MediaItemEntity
 import com.beberes.app.data.TypeStat
 import com.beberes.app.domain.formatSize
 
 private val PieColors = mapOf(
-    "image" to Color(0xFF6650A4),
-    "video" to Color(0xFFE57373),
-    "audio" to Color(0xFF4DB6AC),
+    "image" to Color(0xFF0D9488), // Teal
+    "video" to Color(0xFFE11D48), // Rose
+    "audio" to Color(0xFFF59E0B), // Amber
 )
 private val TypeLabels = mapOf("image" to "Gambar", "video" to "Video", "audio" to "Audio")
 
-/** Storage Story: pie chart sederhana ukuran media per tipe, dengan animasi sapuan saat muncul. */
+/** Storage Story: donut chart modern ukuran media per tipe, dengan animasi sapuan halus. */
 @Composable
 fun StoragePie(stats: List<TypeStat>) {
     val total = stats.sumOf { it.totalSize }
@@ -49,26 +71,52 @@ fun StoragePie(stats: List<TypeStat>) {
         progress.snapTo(0f)
         progress.animateTo(1f, tween(durationMillis = 700))
     }
-    Card(Modifier.fillMaxWidth()) {
-        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            Canvas(Modifier.size(110.dp)) {
-                var start = -90f
-                stats.forEach { s ->
-                    val sweep = 360f * s.totalSize / total * progress.value
-                    drawArc(PieColors[s.type] ?: Color.Gray, start, sweep, useCenter = true)
-                    start += sweep
+    OutlinedCard(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(20.dp),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        colors = CardDefaults.outlinedCardColors(containerColor = MaterialTheme.colorScheme.surface),
+    ) {
+        Row(
+            Modifier.padding(16.dp).fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(18.dp),
+        ) {
+            Box(Modifier.size(104.dp), contentAlignment = Alignment.Center) {
+                Canvas(Modifier.size(92.dp)) {
+                    val stroke = Stroke(width = 16.dp.toPx(), cap = StrokeCap.Butt)
+                    var start = -90f
+                    stats.sortedByDescending { it.totalSize }.forEach { s ->
+                        val sweep = 360f * s.totalSize / total * progress.value
+                        drawArc(PieColors[s.type] ?: Color.Gray, start, sweep, useCenter = false, style = stroke)
+                        start += sweep
+                    }
+                }
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(formatSize(total), style = MaterialTheme.typography.titleSmall)
+                    Text("Total", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("Isi media: ${formatSize(total)}", style = MaterialTheme.typography.titleSmall)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("Distribusi media", style = MaterialTheme.typography.titleMedium)
                 stats.sortedByDescending { it.totalSize }.forEach { s ->
                     val pct = (100.0 * s.totalSize / total).toInt()
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        androidx.compose.foundation.layout.Box(
-                            Modifier.size(10.dp).background(PieColors[s.type] ?: Color.Gray)
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Box(Modifier.size(10.dp).clip(CircleShape).background(PieColors[s.type] ?: Color.Gray))
+                        Text(
+                            TypeLabels[s.type] ?: s.type,
+                            style = MaterialTheme.typography.bodySmall,
+                            modifier = Modifier.weight(1f),
                         )
-                        Text("${TypeLabels[s.type] ?: s.type}: ${formatSize(s.totalSize)} ($pct%) · ${s.count} item",
-                            style = MaterialTheme.typography.bodySmall)
+                        Text(
+                            "${formatSize(s.totalSize)} ($pct%)",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     }
                 }
             }
@@ -78,7 +126,7 @@ fun StoragePie(stats: List<TypeStat>) {
 
 class TrashActions(
     val onBack: () -> Unit,
-    val onPreview: (com.beberes.app.data.MediaItemEntity) -> Unit,
+    val onPreview: (MediaItemEntity) -> Unit,
     val onToggle: (Long) -> Unit,
     val onSelectAll: () -> Unit,
     val onClear: () -> Unit,
@@ -88,26 +136,59 @@ class TrashActions(
 
 @Composable
 fun TrashContent(t: TrashState, a: TrashActions) {
-    Column(Modifier.fillMaxSize()) {
+    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         LazyVerticalGrid(
             columns = GridCells.Fixed(3),
-            modifier = Modifier.weight(1f).padding(horizontal = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
+            modifier = Modifier.weight(1f),
+            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             item(span = { GridItemSpan(maxLineSpan) }) {
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    TextButton(onClick = a.onBack) { Text("< Kembali") }
-                    Text("Trash", style = MaterialTheme.typography.headlineSmall)
-                    Text("${t.items.size} item, ${formatSize(t.items.sumOf { it.size })}")
-                    Text(
-                        "Item di sini belum membebaskan ruang. Android menghapusnya otomatis setelah ±30 hari. " +
-                            "Ketuk = preview, tahan = pilih.",
-                        style = MaterialTheme.typography.bodySmall,
-                    )
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(bottom = 6.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        IconButton(onClick = a.onBack) {
+                            Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Kembali")
+                        }
+                        Column(Modifier.weight(1f)) {
+                            Text("Trash", style = MaterialTheme.typography.headlineSmall)
+                            Text(
+                                "${t.items.size} item · ${formatSize(t.items.sumOf { it.size })}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(
+                            "Item di sini belum membebaskan ruang. Android menghapusnya otomatis setelah ±30 hari. Ketuk = preview · Tahan = pilih.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(12.dp),
+                        )
+                    }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedButton(onClick = a.onSelectAll, enabled = t.items.isNotEmpty()) { Text("Pilih semua") }
-                        if (t.selected.isNotEmpty()) TextButton(onClick = a.onClear) { Text("Batal pilih") }
+                        OutlinedButton(
+                            onClick = a.onSelectAll,
+                            enabled = t.items.isNotEmpty(),
+                            shape = RoundedCornerShape(12.dp),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                        ) {
+                            Icon(Icons.Rounded.SelectAll, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("Pilih semua")
+                        }
+                        if (t.selected.isNotEmpty()) {
+                            OutlinedButton(onClick = a.onClear, shape = RoundedCornerShape(12.dp)) {
+                                Icon(Icons.Rounded.Close, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(4.dp))
+                                Text("Batal")
+                            }
+                        }
                     }
                 }
             }
@@ -115,21 +196,41 @@ fun TrashContent(t: TrashState, a: TrashActions) {
                 Thumb(item, item.id in t.selected, t.selected.isNotEmpty(), a.onPreview, a.onToggle, Modifier.animateItem())
             }
         }
-        if (t.selected.isNotEmpty()) {
+        AnimatedVisibility(visible = t.selected.isNotEmpty()) {
             val sel = t.selectedItems
-            Row(
-                Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceVariant).padding(8.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
+            Surface(
+                tonalElevation = 6.dp,
+                shadowElevation = 8.dp,
+                color = MaterialTheme.colorScheme.surface,
+                shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
+                modifier = Modifier.fillMaxWidth(),
             ) {
-                OutlinedButton(onClick = a.onRestore, modifier = Modifier.weight(1f)) { Text("Kembalikan ${sel.size}") }
-                Button(
-                    onClick = a.onDelete,
-                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
-                    modifier = Modifier.weight(1f),
-                ) { Text("Hapus (${formatSize(sel.sumOf { it.size })})") }
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    OutlinedButton(
+                        onClick = a.onRestore,
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier.weight(1f).height(46.dp),
+                    ) {
+                        Icon(Icons.Rounded.RestoreFromTrash, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text("Kembalikan ${sel.size}")
+                    }
+                    Button(
+                        onClick = a.onDelete,
+                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier.weight(1f).height(46.dp),
+                    ) {
+                        Icon(Icons.Rounded.DeleteForever, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text("Hapus (${formatSize(sel.sumOf { it.size })})")
+                    }
+                }
             }
         }
     }
 }
-

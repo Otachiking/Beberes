@@ -1,16 +1,10 @@
 package com.beberes.app.ui
 
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.layout.size
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.remember
-import androidx.compose.ui.graphics.graphicsLayer
-import com.beberes.app.data.TypeStat
 import android.net.Uri
 import android.util.Size
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -18,11 +12,16 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -30,26 +29,56 @@ import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.ExpandLess
+import androidx.compose.material.icons.rounded.ExpandMore
+import androidx.compose.material.icons.rounded.FilterList
+import androidx.compose.material.icons.rounded.ImageSearch
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Restore
+import androidx.compose.material.icons.rounded.SelectAll
+import androidx.compose.material.icons.rounded.Swipe
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedCard
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.beberes.app.data.MediaItemEntity
 import com.beberes.app.domain.BatchOptions
@@ -62,52 +91,160 @@ import kotlinx.coroutines.withContext
 
 @Composable
 fun MessageBanner(message: String?, canUndo: Boolean, onUndo: () -> Unit, onDismiss: () -> Unit) {
-    if (message == null) return
-    Row(
-        Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.inverseSurface).padding(horizontal = 16.dp, vertical = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(message, color = MaterialTheme.colorScheme.inverseOnSurface, modifier = Modifier.weight(1f))
-        if (canUndo) TextButton(onClick = onUndo) { Text("UNDO") }
-        TextButton(onClick = onDismiss) { Text("OK") }
+    AnimatedVisibility(visible = message != null) {
+        if (message != null) {
+            Surface(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
+                shape = RoundedCornerShape(14.dp),
+                color = MaterialTheme.colorScheme.inverseSurface,
+                tonalElevation = 4.dp,
+            ) {
+                Row(
+                    Modifier.fillMaxWidth().padding(start = 14.dp, end = 6.dp, top = 4.dp, bottom = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        message,
+                        color = MaterialTheme.colorScheme.inverseOnSurface,
+                        style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.weight(1f),
+                    )
+                    if (canUndo) {
+                        TextButton(onClick = onUndo) {
+                            Text("UNDO", color = MaterialTheme.colorScheme.primaryContainer, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                    IconButton(onClick = onDismiss) {
+                        Icon(Icons.Rounded.Close, "Tutup", tint = MaterialTheme.colorScheme.inverseOnSurface, modifier = Modifier.size(18.dp))
+                    }
+                }
+            }
+        }
     }
 }
 
 @Composable
 fun HomeContent(
-    state: HomeState, granted: Boolean, onScan: () -> Unit, onOpen: (GroupCard) -> Unit,
-    onFindDup: () -> Unit, onResetKept: () -> Unit,
-    onQuick: () -> Unit, onQuality: () -> Unit, onDupScope: (DupScope) -> Unit, onOpenTrash: () -> Unit,
+    state: HomeState,
+    granted: Boolean,
+    onScan: () -> Unit,
+    onOpen: (GroupCard) -> Unit,
+    onFindDup: () -> Unit,
+    onResetKept: () -> Unit,
+    onQuick: () -> Unit,
+    onQuality: () -> Unit,
+    onDupScope: (DupScope) -> Unit,
+    onOpenTrash: () -> Unit,
     onOpenSettings: () -> Unit,
 ) {
     LazyColumn(
-        Modifier.fillMaxSize().padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
+        contentPadding = PaddingValues(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+        // Header
         item {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text("Beberes", style = MaterialTheme.typography.headlineMedium)
-                TextButton(onClick = onOpenSettings) { Text("Atur ambang") }
+            Row(
+                Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column {
+                    Text("Beberes", style = MaterialTheme.typography.headlineLarge, color = MaterialTheme.colorScheme.onBackground)
+                    Text(
+                        "Bersihkan media tanpa bingung",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Surface(
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.surfaceVariant,
+                    onClick = onOpenSettings,
+                ) {
+                    Icon(
+                        Icons.Rounded.Tune,
+                        contentDescription = "Atur ambang",
+                        modifier = Modifier.padding(10.dp).size(22.dp),
+                        tint = MaterialTheme.colorScheme.onSurface,
+                    )
+                }
             }
         }
+
+        // Hero CTA: Beresin 5 menit
+        item {
+            Button(
+                onClick = onQuick,
+                enabled = granted,
+                modifier = Modifier.fillMaxWidth().height(54.dp),
+                shape = RoundedCornerShape(16.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
+            ) {
+                Icon(Icons.Rounded.AutoAwesome, contentDescription = null, modifier = Modifier.size(20.dp))
+                Spacer(Modifier.width(8.dp))
+                Text("Beresin 5 menit", style = MaterialTheme.typography.titleMedium)
+            }
+        }
+
+        // Stats + Expandable Daily History
         item {
             var showHistory by remember { mutableStateOf(false) }
-            Card(onClick = { showHistory = !showHistory }, modifier = Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Text("Hari ini: ${state.todayCount} item dibereskan", style = MaterialTheme.typography.titleMedium)
-                        Text(if (showHistory) "Tutup ▲" else "Histori ▼", style = MaterialTheme.typography.labelMedium)
+            OutlinedCard(
+                onClick = { showHistory = !showHistory },
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(20.dp),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                colors = CardDefaults.outlinedCardColors(containerColor = MaterialTheme.colorScheme.surface),
+            ) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Box(
+                                Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.primaryContainer),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    "${state.todayCount}",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                            }
+                            Column {
+                                Text("Dibereskan hari ini", style = MaterialTheme.typography.titleMedium)
+                                Text(
+                                    "Total ${state.totalItems} item · ${formatSize(state.freedBytes)} bebas",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                        Icon(
+                            if (showHistory) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+                            contentDescription = "Histori",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     }
-                    Text("Total: ${state.totalItems} item dibereskan")
-                    Text("Dibebaskan permanen: ${formatSize(state.freedBytes)}")
-                    if (showHistory) {
-                        if (state.dayHistory.isEmpty()) {
-                            Text("Belum ada histori harian.", style = MaterialTheme.typography.bodySmall)
-                        } else {
-                            state.dayHistory.take(14).forEach { h ->
-                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                    Text(h.date, style = MaterialTheme.typography.bodySmall)
-                                    Text("${h.count} item", style = MaterialTheme.typography.bodySmall)
+                    AnimatedVisibility(visible = showHistory) {
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                            if (state.dayHistory.isEmpty()) {
+                                Text(
+                                    "Belum ada histori harian.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            } else {
+                                state.dayHistory.take(14).forEach { h ->
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                        Text(h.date, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        Text("${h.count} item", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                                    }
                                 }
                             }
                         }
@@ -115,63 +252,182 @@ fun HomeContent(
                 }
             }
         }
+
+        // Storage Story Donut Chart
+        item { StoragePie(state.typeStats) }
+
+        // Trash Card
         item {
-            Card(onClick = onOpenTrash, modifier = Modifier.fillMaxWidth()) {
-                Row(Modifier.padding(16.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            OutlinedCard(
+                onClick = onOpenTrash,
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(20.dp),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                colors = CardDefaults.outlinedCardColors(containerColor = MaterialTheme.colorScheme.surface),
+            ) {
+                Row(
+                    Modifier.padding(14.dp).fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Box(
+                        Modifier.size(42.dp).clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.errorContainer),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(Icons.Rounded.DeleteOutline, contentDescription = null, tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(22.dp))
+                    }
                     Column(Modifier.weight(1f)) {
                         Text("Trash", style = MaterialTheme.typography.titleMedium)
-                        Text("${state.trashCount} item, ${formatSize(state.trashSize)}")
+                        Text(
+                            "${state.trashCount} item · ${formatSize(state.trashSize)}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     }
-                    Text("Buka >")
+                    Icon(Icons.Rounded.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }
-        item { StoragePie(state.typeStats) }
+
+        // Scanner Tools Card
         item {
-            Button(onClick = onQuick, enabled = granted, modifier = Modifier.fillMaxWidth()) {
-                Text("Beresin 5 menit")
+            OutlinedCard(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(20.dp),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                colors = CardDefaults.outlinedCardColors(containerColor = MaterialTheme.colorScheme.surface),
+            ) {
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(
+                            onClick = onScan,
+                            enabled = !state.scanning,
+                            modifier = Modifier.weight(1f),
+                            shape = RoundedCornerShape(12.dp),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                        ) {
+                            Icon(Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text(if (state.scanning) "Scanning..." else if (granted) "Scan ulang" else "Izin & scan")
+                        }
+                        OutlinedButton(
+                            onClick = onQuality,
+                            enabled = granted && state.qualityProgress == null,
+                            modifier = Modifier.weight(1f),
+                            shape = RoundedCornerShape(12.dp),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                        ) {
+                            Icon(Icons.Rounded.ImageSearch, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("Analisis foto")
+                        }
+                    }
+
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(
+                            "Scan duplikat untuk:",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        ChipRow(DupScope.entries, state.dupScope, { it.label }, onDupScope)
+                        OutlinedButton(
+                            onClick = onFindDup,
+                            enabled = granted && state.dupProgress == null,
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(12.dp),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                        ) {
+                            Icon(Icons.Rounded.ContentCopy, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("Cari duplikat")
+                        }
+                    }
+
+                    state.qualityProgress?.let { msg ->
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(msg, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+                            LinearProgressIndicator(Modifier.fillMaxWidth().clip(RoundedCornerShape(4.dp)))
+                        }
+                    }
+                    state.dupProgress?.let { msg ->
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(msg, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+                            LinearProgressIndicator(Modifier.fillMaxWidth().clip(RoundedCornerShape(4.dp)))
+                        }
+                    }
+                }
             }
         }
+
+        // Section Header: Kartu Keputusan
         item {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Button(onClick = onScan, enabled = !state.scanning) {
-                    Text(if (state.scanning) "Scanning..." else if (granted) "Scan ulang" else "Beri izin & scan")
-                }
-                OutlinedButton(onClick = onQuality, enabled = granted && state.qualityProgress == null) {
-                    Text("Analisis foto")
-                }
-            }
-        }
-        item {
-            Column {
-                Text("Scan duplikat untuk:", style = MaterialTheme.typography.labelLarge)
-                ChipRow(DupScope.entries, state.dupScope, { it.label }, onDupScope)
-                OutlinedButton(onClick = onFindDup, enabled = granted && state.dupProgress == null) {
-                    Text("Cari duplikat")
+            Row(
+                Modifier.fillMaxWidth().padding(top = 4.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("Kategori media", style = MaterialTheme.typography.titleLarge)
+                TextButton(onClick = onResetKept) {
+                    Icon(Icons.Rounded.Restore, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text("Reset Simpan", style = MaterialTheme.typography.labelMedium)
                 }
             }
         }
-        state.qualityProgress?.let { item { Text(it) } }
-        state.dupProgress?.let { item { Text(it) } }
-        item { TextButton(onClick = onResetKept) { Text("Reset keputusan Simpan") } }
+
         if (state.cards.isEmpty() && !state.scanning) {
-            item { Text("Belum ada data. Tekan scan.") }
-        }
-        items(state.cards, key = { it.spec.id }) { c ->
-            Card(onClick = { onOpen(c) }, modifier = Modifier.fillMaxWidth()) {
-                Row(
-                    Modifier.padding(16.dp).fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
+            item {
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant,
+                    modifier = Modifier.fillMaxWidth(),
                 ) {
-                    Text(c.spec.title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-                    Column(horizontalAlignment = Alignment.End) {
-                        Text("${c.count} item")
-                        Text(formatSize(c.totalSize), style = MaterialTheme.typography.bodySmall)
-                    }
+                    Text(
+                        "Belum ada data. Tekan 'Izin & scan' untuk mulai memindai media.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(16.dp),
+                    )
                 }
             }
         }
+
+        items(state.cards, key = { it.spec.id }) { c ->
+            val visual = categoryVisual(c.spec.id)
+            OutlinedCard(
+                onClick = { onOpen(c) },
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(18.dp),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                colors = CardDefaults.outlinedCardColors(containerColor = MaterialTheme.colorScheme.surface),
+            ) {
+                Row(
+                    Modifier.padding(14.dp).fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Box(
+                        Modifier.size(44.dp).clip(RoundedCornerShape(14.dp)).background(visual.bg),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(visual.icon, contentDescription = null, tint = visual.tint, modifier = Modifier.size(22.dp))
+                    }
+                    Column(Modifier.weight(1f)) {
+                        Text(c.spec.title, style = MaterialTheme.typography.titleMedium)
+                        Text(
+                            "${c.count} item · ${formatSize(c.totalSize)}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Icon(Icons.Rounded.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        }
+
+        item { Spacer(Modifier.height(16.dp)) }
     }
 }
 
@@ -190,22 +446,51 @@ class DetailActions(
 
 @Composable
 fun DetailContent(d: DetailState, a: DetailActions) {
-    Column(Modifier.fillMaxSize()) {
+    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         LazyVerticalGrid(
             columns = GridCells.Fixed(3),
-            modifier = Modifier.weight(1f).padding(horizontal = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
+            modifier = Modifier.weight(1f),
+            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             item(span = { GridItemSpan(maxLineSpan) }) {
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    TextButton(onClick = a.onBack) { Text("< Kembali") }
-                    Text(d.spec.title, style = MaterialTheme.typography.headlineSmall)
-                    Text("Menampilkan ${d.items.size} dari ${d.matchCount} item (${formatSize(d.matchSize)})")
-                    Text("Ketuk = preview, tahan = pilih", style = MaterialTheme.typography.bodySmall)
-                    if (d.items.isNotEmpty()) {
-                        Button(onClick = a.onSwipe) { Text("Mode swipe (${d.items.size} item)") }
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(bottom = 6.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                        IconButton(onClick = a.onBack) {
+                            Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Kembali")
+                        }
+                        Column(Modifier.weight(1f)) {
+                            Text(d.spec.title, style = MaterialTheme.typography.headlineSmall)
+                            Text(
+                                "${d.items.size} dari ${d.matchCount} item · ${formatSize(d.matchSize)}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
                     }
+
+                    if (d.items.isNotEmpty()) {
+                        Button(
+                            onClick = a.onSwipe,
+                            modifier = Modifier.fillMaxWidth().height(46.dp),
+                            shape = RoundedCornerShape(14.dp),
+                        ) {
+                            Icon(Icons.Rounded.Swipe, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(8.dp))
+                            Text("Mode swipe (${d.items.size} item)")
+                        }
+                    }
+
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Icon(Icons.Rounded.FilterList, contentDescription = null, modifier = Modifier.size(15.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(
+                            "Ketuk = preview · Tahan = pilih",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+
                     ChipRow(TimeFilter.entries, d.time, { it.label }, a.onTime)
                     ChipRow(BatchOptions, d.batch, { it?.let { n -> "Top $n" } ?: "Semua" }, a.onBatch)
                     ChipRow(
@@ -219,20 +504,38 @@ fun DetailContent(d: DetailState, a: DetailActions) {
                 Thumb(item, item.id in d.selected, d.selected.isNotEmpty(), a.onPreview, a.onToggle, Modifier.animateItem())
             }
         }
-        if (d.selected.isNotEmpty()) {
+
+        AnimatedVisibility(visible = d.selected.isNotEmpty()) {
             val sel = d.selectedItems
-            Row(
-                Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceVariant).padding(8.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
+            Surface(
+                tonalElevation = 6.dp,
+                shadowElevation = 8.dp,
+                color = MaterialTheme.colorScheme.surface,
+                shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
+                modifier = Modifier.fillMaxWidth(),
             ) {
-                TextButton(onClick = a.onClear) { Text("Batal") }
-                TextButton(onClick = a.onSelectAll) { Text("Pilih semua") }
-                Button(
-                    onClick = a.onTrash,
-                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
-                    modifier = Modifier.weight(1f),
-                ) { Text("Trash ${sel.size} (${formatSize(sel.sumOf { it.size })})") }
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    IconButton(onClick = a.onClear) {
+                        Icon(Icons.Rounded.Close, contentDescription = "Batal")
+                    }
+                    IconButton(onClick = a.onSelectAll) {
+                        Icon(Icons.Rounded.SelectAll, contentDescription = "Pilih semua")
+                    }
+                    Button(
+                        onClick = a.onTrash,
+                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier.weight(1f).height(46.dp),
+                    ) {
+                        Icon(Icons.Rounded.DeleteOutline, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("Trash ${sel.size} (${formatSize(sel.sumOf { it.size })})")
+                    }
+                }
             }
         }
     }
@@ -242,7 +545,16 @@ fun DetailContent(d: DetailState, a: DetailActions) {
 private fun <T> ChipRow(options: List<T>, selected: T, label: (T) -> String, onSelect: (T) -> Unit) {
     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         items(options) { o ->
-            FilterChip(selected = o == selected, onClick = { onSelect(o) }, label = { Text(label(o)) })
+            FilterChip(
+                selected = o == selected,
+                onClick = { onSelect(o) },
+                label = { Text(label(o), style = MaterialTheme.typography.labelMedium) },
+                shape = RoundedCornerShape(12.dp),
+                colors = FilterChipDefaults.filterChipColors(
+                    selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                    selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                ),
+            )
         }
     }
 }
@@ -258,7 +570,7 @@ internal fun Thumb(
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
-    val scale by animateFloatAsState(if (selected) 0.88f else 1f, label = "thumbScale")
+    val scale by animateFloatAsState(if (selected) 0.90f else 1f, label = "thumbScale")
     val bmp by produceState<ImageBitmap?>(null, item.uri) {
         value = withContext(Dispatchers.IO) {
             runCatching {
@@ -267,22 +579,51 @@ internal fun Thumb(
         }
     }
     Box(
-        modifier.fillMaxWidth().aspectRatio(1f).graphicsLayer { scaleX = scale; scaleY = scale }.combinedClickable(
-            onClick = { if (selectionMode) onToggle(item.id) else onPreview(item) },
-            onLongClick = { onToggle(item.id) },
-        ),
+        modifier
+            .fillMaxWidth()
+            .aspectRatio(1f)
+            .graphicsLayer { scaleX = scale; scaleY = scale }
+            .clip(RoundedCornerShape(12.dp))
+            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .combinedClickable(
+                onClick = { if (selectionMode) onToggle(item.id) else onPreview(item) },
+                onLongClick = { onToggle(item.id) },
+            ),
         contentAlignment = Alignment.Center,
     ) {
         bmp?.let {
             Image(it, item.name, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-        } ?: Text(item.type, style = MaterialTheme.typography.labelSmall)
-        if (selected) Box(Modifier.fillMaxSize().background(Color(0x886650A4)))
-        if (selected) Text("✓", color = Color.White, style = MaterialTheme.typography.headlineMedium)
-        Text(
-            formatSize(item.size),
+        } ?: Text(
+            item.type.uppercase(),
             style = MaterialTheme.typography.labelSmall,
-            color = Color.White,
-            modifier = Modifier.align(Alignment.BottomEnd).background(Color(0x99000000)).padding(horizontal = 2.dp),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+        if (selected) {
+            Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)))
+            Surface(
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(32.dp),
+            ) {
+                Icon(
+                    Icons.Rounded.Check,
+                    contentDescription = "Terpilih",
+                    tint = Color.White,
+                    modifier = Modifier.padding(6.dp),
+                )
+            }
+        }
+        Surface(
+            color = Color(0xAA0F172A),
+            shape = RoundedCornerShape(topStart = 8.dp),
+            modifier = Modifier.align(Alignment.BottomEnd),
+        ) {
+            Text(
+                formatSize(item.size),
+                style = MaterialTheme.typography.labelSmall,
+                color = Color.White,
+                modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp),
+            )
+        }
     }
 }

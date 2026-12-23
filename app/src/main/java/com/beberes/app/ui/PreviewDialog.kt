@@ -10,12 +10,23 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.CompareArrows
+import androidx.compose.material.icons.rounded.Forward5
+import androidx.compose.material.icons.rounded.OpenInNew
+import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Replay5
 import androidx.compose.material3.Button
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
@@ -33,6 +44,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
@@ -70,7 +82,8 @@ fun PreviewDialog(
     ) {
         Surface(
             modifier = Modifier.fillMaxWidth().padding(16.dp),
-            shape = RoundedCornerShape(16.dp),
+            shape = RoundedCornerShape(24.dp),
+            color = MaterialTheme.colorScheme.surface,
             tonalElevation = 6.dp,
         ) {
             Column(
@@ -78,11 +91,17 @@ fun PreviewDialog(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 badge?.let {
-                    Text(
-                        it,
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.primary,
-                    )
+                    Surface(
+                        color = MaterialTheme.colorScheme.primaryContainer,
+                        shape = RoundedCornerShape(8.dp),
+                    ) {
+                        Text(
+                            it,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                        )
+                    }
                 }
                 Text(item.name, style = MaterialTheme.typography.titleMedium, maxLines = 2)
                 when (item.type) {
@@ -94,6 +113,7 @@ fun PreviewDialog(
                 Text(
                     "${formatSize(item.size)} · ${DateFormat.getDateInstance().format(Date(item.dateTaken))}\n${item.folder}",
                     style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 keeper?.let { k ->
                     Row(
@@ -101,13 +121,15 @@ fun PreviewDialog(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text(
-                            "Asli: ${k.name} (${formatSize(k.size)})",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.primary,
-                            maxLines = 1,
-                            modifier = Modifier.weight(1f),
-                        )
+                        Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Icon(Icons.Rounded.CompareArrows, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(16.dp))
+                            Text(
+                                "Asli: ${k.name} (${formatSize(k.size)})",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.primary,
+                                maxLines = 1,
+                            )
+                        }
                         TextButton(onClick = { onViewKeeper(k) }) { Text("Lihat asli") }
                     }
                 }
@@ -116,8 +138,12 @@ fun PreviewDialog(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    TextButton(onClick = { onOpenExternal(item) }) { Text("Buka di app lain") }
-                    Button(onClick = onDismiss) { Text("Tutup") }
+                    TextButton(onClick = { onOpenExternal(item) }) {
+                        Icon(Icons.Rounded.OpenInNew, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text("Buka di app lain")
+                    }
+                    Button(onClick = onDismiss, shape = RoundedCornerShape(12.dp)) { Text("Tutup") }
                 }
             }
         }
@@ -146,7 +172,7 @@ private fun ImagePreview(item: MediaItemEntity) {
         }
     }
     Box(
-        Modifier.fillMaxWidth().height(340.dp).background(Color.Black, RoundedCornerShape(8.dp)),
+        Modifier.fillMaxWidth().height(340.dp).clip(RoundedCornerShape(14.dp)).background(Color(0xFF0B1120)),
         contentAlignment = Alignment.Center,
     ) {
         bmp?.let {
@@ -176,7 +202,7 @@ private fun VideoPreview(item: MediaItemEntity) {
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Box(
-            Modifier.fillMaxWidth().height(320.dp).background(Color.Black, RoundedCornerShape(8.dp)),
+            Modifier.fillMaxWidth().height(320.dp).clip(RoundedCornerShape(14.dp)).background(Color(0xFF0B1120)),
             contentAlignment = Alignment.Center,
         ) {
             if (failed) {
@@ -213,7 +239,6 @@ private fun VideoPreview(item: MediaItemEntity) {
             }
         }
         if (!failed) {
-            // Kontrol penuh selebar dialog — tidak menyusut di video portrait.
             Slider(
                 value = posMs.coerceIn(0, durMs).toFloat(),
                 onValueChange = { v ->
@@ -228,30 +253,45 @@ private fun VideoPreview(item: MediaItemEntity) {
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text("${formatMs(posMs)} / ${formatMs(durMs)}", style = MaterialTheme.typography.bodySmall)
+                Text("${formatMs(posMs)} / ${formatMs(durMs)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    OutlinedButton(onClick = {
-                        val target = (posMs - 5000).coerceAtLeast(0)
-                        posMs = target
-                        runCatching { videoView?.seekTo(target) }
-                    }) { Text("-5d") }
-                    Button(onClick = {
-                        videoView?.let { v ->
-                            if (playing) {
-                                runCatching { v.pause() }
-                                playing = false
-                            } else {
-                                if (posMs >= durMs - 100) { posMs = 0; runCatching { v.seekTo(0) } }
-                                runCatching { v.start() }
-                                playing = true
+                    OutlinedButton(
+                        onClick = {
+                            val target = (posMs - 5000).coerceAtLeast(0)
+                            posMs = target
+                            runCatching { videoView?.seekTo(target) }
+                        },
+                        shape = RoundedCornerShape(12.dp),
+                    ) { Icon(Icons.Rounded.Replay5, contentDescription = "-5d", modifier = Modifier.size(18.dp)) }
+                    Button(
+                        onClick = {
+                            videoView?.let { v ->
+                                if (playing) {
+                                    runCatching { v.pause() }
+                                    playing = false
+                                } else {
+                                    if (posMs >= durMs - 100) { posMs = 0; runCatching { v.seekTo(0) } }
+                                    runCatching { v.start() }
+                                    playing = true
+                                }
                             }
-                        }
-                    }) { Text(if (playing) "Jeda" else "Putar") }
-                    OutlinedButton(onClick = {
-                        val target = (posMs + 5000).coerceAtMost(durMs)
-                        posMs = target
-                        runCatching { videoView?.seekTo(target) }
-                    }) { Text("+5d") }
+                        },
+                        shape = RoundedCornerShape(12.dp),
+                    ) {
+                        Icon(
+                            if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                            contentDescription = if (playing) "Jeda" else "Putar",
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
+                    OutlinedButton(
+                        onClick = {
+                            val target = (posMs + 5000).coerceAtMost(durMs)
+                            posMs = target
+                            runCatching { videoView?.seekTo(target) }
+                        },
+                        shape = RoundedCornerShape(12.dp),
+                    ) { Icon(Icons.Rounded.Forward5, contentDescription = "+5d", modifier = Modifier.size(18.dp)) }
                 }
             }
         }
@@ -303,7 +343,7 @@ private fun AudioPreview(item: MediaItemEntity) {
     }
 
     Column(
-        Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(12.dp)).padding(16.dp),
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.surfaceVariant).padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         if (failed) {
@@ -320,17 +360,26 @@ private fun AudioPreview(item: MediaItemEntity) {
             )
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Text("${formatMs(posMs)} / ${formatMs(durMs)}", style = MaterialTheme.typography.bodySmall)
-                OutlinedButton(onClick = {
-                    if (player != null) {
-                        if (playing) {
-                            runCatching { player.pause() }
-                            playing = false
-                        } else {
-                            runCatching { player.start() }
-                            playing = true
+                Button(
+                    onClick = {
+                        if (player != null) {
+                            if (playing) {
+                                runCatching { player.pause() }
+                                playing = false
+                            } else {
+                                runCatching { player.start() }
+                                playing = true
+                            }
                         }
-                    }
-                }) {
+                    },
+                    shape = RoundedCornerShape(12.dp),
+                ) {
+                    Icon(
+                        if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(Modifier.width(4.dp))
                     Text(if (playing) "Jeda" else "Putar")
                 }
             }

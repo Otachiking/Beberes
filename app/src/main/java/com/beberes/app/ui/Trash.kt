@@ -63,8 +63,9 @@ private val PieColors = mapOf(
     "image" to Color(0xFF0D9488), // Teal
     "video" to Color(0xFFE11D48), // Rose
     "audio" to Color(0xFFF59E0B), // Amber
+    "file" to Color(0xFF6366F1),  // Indigo
 )
-private val TypeLabels = mapOf("image" to "Gambar", "video" to "Video", "audio" to "Audio")
+private val TypeLabels = mapOf("image" to "Gambar", "video" to "Video", "audio" to "Audio", "file" to "Dokumen/File")
 
 /** Storage Story: donut chart modern ukuran media per tipe + sisa ruang penyimpanan HP. */
 @Composable
@@ -167,65 +168,66 @@ class TrashActions(
 @Composable
 fun TrashContent(t: TrashState, a: TrashActions) {
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-        LazyVerticalGrid(
-            columns = GridCells.Fixed(3),
-            modifier = Modifier.weight(1f),
-            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            item(span = { GridItemSpan(maxLineSpan) }) {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(bottom = 6.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        IconButton(onClick = a.onBack) {
-                            Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Kembali")
+        Box(Modifier.weight(1f).fillMaxWidth()) {
+            LazyVerticalGrid(
+                columns = GridCells.Fixed(3),
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(start = 10.dp, end = 10.dp, top = 8.dp, bottom = 84.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                item(span = { GridItemSpan(maxLineSpan) }) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(bottom = 6.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            IconButton(onClick = a.onBack) {
+                                Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Kembali")
+                            }
+                            Column(Modifier.weight(1f)) {
+                                Text("Trash", style = MaterialTheme.typography.headlineSmall)
+                                Text(
+                                    "${t.items.size} item · ${formatSize(t.items.sumOf { it.size })}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
                         }
-                        Column(Modifier.weight(1f)) {
-                            Text("Trash", style = MaterialTheme.typography.headlineSmall)
-                            Text(
-                                "${t.items.size} item · ${formatSize(t.items.sumOf { it.size })}",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    }
-                    Text(
-                        "Item di sini belum membebaskan ruang. Android menghapusnya otomatis setelah ±30 hari. Ketuk = preview · Tahan = pilih.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(12.dp),
-                    )
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        items(SortField.entries) { s ->
-                            val label = s.label + if (s == t.sort) (if (t.ascending) " ↑" else " ↓") else ""
-                            FilterChip(
-                                selected = s == t.sort,
-                                onClick = { a.onSort(s) },
-                                label = { Text(label, style = MaterialTheme.typography.labelMedium) },
-                                shape = RoundedCornerShape(12.dp),
-                                colors = FilterChipDefaults.filterChipColors(
-                                    selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                                    selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                                ),
-                            )
+                        Text(
+                            "Item di sini belum membebaskan ruang. Android menghapusnya otomatis setelah ±30 hari. Ketuk = preview · Tahan = pilih.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(12.dp),
+                        )
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            items(SortField.entries) { s ->
+                                val label = s.label + if (s == t.sort) (if (t.ascending) " ↑" else " ↓") else ""
+                                FilterChip(
+                                    selected = s == t.sort,
+                                    onClick = { a.onSort(s) },
+                                    label = { Text(label, style = MaterialTheme.typography.labelMedium) },
+                                    shape = RoundedCornerShape(12.dp),
+                                    colors = FilterChipDefaults.filterChipColors(
+                                        selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                                        selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    ),
+                                )
+                            }
                         }
                     }
                 }
+                items(t.sortedItems, key = { it.id }) { item ->
+                    Thumb(item, item.id in t.selected, t.selected.isNotEmpty(), a.onPreview, a.onToggle, Modifier.animateItem())
+                }
             }
-            items(t.sortedItems, key = { it.id }) { item ->
-                Thumb(item, item.id in t.selected, t.selected.isNotEmpty(), a.onPreview, a.onToggle, Modifier.animateItem())
-            }
-        }
-        // Floating pill "Pilih semua" di tengah bawah saat belum ada yang dipilih.
-        if (t.selected.isEmpty() && t.items.isNotEmpty()) {
-            Box(Modifier.fillMaxWidth().padding(bottom = 16.dp), contentAlignment = Alignment.Center) {
+            // Floating bottom-centered "Pilih semua" pill (mirip Mode swipe).
+            if (t.selected.isEmpty() && t.items.isNotEmpty()) {
                 Button(
                     onClick = a.onSelectAll,
                     shape = CircleShape,
-                    elevation = ButtonDefaults.buttonElevation(defaultElevation = 4.dp),
+                    elevation = ButtonDefaults.buttonElevation(defaultElevation = 6.dp),
+                    modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 18.dp).height(48.dp),
                 ) {
                     Icon(Icons.Rounded.SelectAll, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(6.dp))
+                    Spacer(Modifier.width(8.dp))
                     Text("Pilih semua")
                 }
             }

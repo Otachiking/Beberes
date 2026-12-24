@@ -21,7 +21,7 @@ class DupScanner(private val context: Context, private val dao: MediaDao) {
         val buffer = ByteArray(64 * 1024)
         val batch = ArrayList<DupHash>()
         todo.forEachIndexed { i, item ->
-            hash(item.uri, buffer)?.let { batch += DupHash(item.id, item.size, item.dateModified, it) }
+            hash(item, buffer)?.let { batch += DupHash(item.id, item.size, item.dateModified, it) }
             if (batch.size >= 50) { dao.putHashes(batch.toList()); batch.clear() }
             onProgress(i + 1, todo.size)
         }
@@ -29,15 +29,20 @@ class DupScanner(private val context: Context, private val dao: MediaDao) {
         dao.pruneHashes()
     }
 
-    private fun hash(uri: String, buffer: ByteArray): String? = runCatching {
+    private fun hash(item: MediaItemEntity, buffer: ByteArray): String? = runCatching {
         val md = MessageDigest.getInstance("SHA-1")
-        context.contentResolver.openInputStream(Uri.parse(uri))?.use { s ->
+        val stream = if (item.type == "file") {
+            java.io.File(item.uri).inputStream()
+        } else {
+            context.contentResolver.openInputStream(Uri.parse(item.uri))
+        } ?: return null
+        stream.use { s ->
             while (true) {
                 val n = s.read(buffer)
                 if (n < 0) break
                 md.update(buffer, 0, n)
             }
-        } ?: return null
+        }
         md.digest().joinToString("") { "%02x".format(it) }
     }.getOrNull()
 }

@@ -5,7 +5,7 @@ import java.time.ZonedDateTime
 enum class GroupSection(val label: String) {
     RECOMMENDED("Rekomendasi"),
     SOURCE("Sumber folder"),
-    ALL("Semua media"),
+    ALL("Semua media & file"),
 }
 
 /** Definisi satu "Kartu Keputusan". Murni data, dipakai untuk query Room. */
@@ -34,7 +34,7 @@ fun defaultGroups(
     darkThreshold: Double = DARK_THRESHOLD,
 ): List<GroupSpec> = listOf(
     GroupSpec(
-        "duplicates", "Duplikat exact", listOf("image", "video", "audio"),
+        "duplicates", "Duplikat exact", listOf("image", "video", "audio", "file"),
         extraWhere = "id IN (SELECT id FROM dup_hash WHERE hash IN " +
             "(SELECT hash FROM dup_hash GROUP BY hash HAVING COUNT(*) > 1) " +
             "AND id NOT IN (SELECT MIN(id) FROM dup_hash GROUP BY hash))",
@@ -67,16 +67,29 @@ fun defaultGroups(
         section = GroupSection.RECOMMENDED,
     ),
     GroupSpec("big_video", "Video besar (>20 MB)", listOf("video"), minSize = 20 * MB, reason = "Video berukuran besar", section = GroupSection.RECOMMENDED),
-    GroupSpec("big_any", "File besar (>15 MB)", listOf("image", "video", "audio"), minSize = 15 * MB, reason = "File berukuran besar", section = GroupSection.RECOMMENDED),
+    GroupSpec("big_any", "File besar (>15 MB)", listOf("image", "video", "audio", "file"), minSize = 15 * MB, reason = "File berukuran besar", section = GroupSection.RECOMMENDED),
+    GroupSpec(
+        "documents", "Dokumen (PDF/Office)", listOf("file"),
+        extraWhere = "name LIKE '%.pdf' OR name LIKE '%.doc' OR name LIKE '%.docx' OR name LIKE '%.xls' OR name LIKE '%.xlsx' OR name LIKE '%.ppt' OR name LIKE '%.pptx' OR name LIKE '%.txt'",
+        reason = "Dokumen",
+        section = GroupSection.SOURCE,
+    ),
+    GroupSpec(
+        "archives", "Arsip & APK (.zip/.apk)", listOf("file"),
+        extraWhere = "name LIKE '%.zip' OR name LIKE '%.rar' OR name LIKE '%.7z' OR name LIKE '%.tar' OR name LIKE '%.gz' OR name LIKE '%.apk'",
+        reason = "File arsip / installer APK",
+        section = GroupSection.RECOMMENDED,
+    ),
 
-    GroupSpec("whatsapp", "WhatsApp", listOf("image", "video", "audio"), "%WhatsApp%", reason = "Media WhatsApp", section = GroupSection.SOURCE),
+    GroupSpec("whatsapp", "WhatsApp", listOf("image", "video", "audio", "file"), "%WhatsApp%", reason = "Media WhatsApp", section = GroupSection.SOURCE),
     GroupSpec("camera", "Kamera", listOf("image", "video"), "DCIM/Camera%", section = GroupSection.SOURCE),
-    GroupSpec("download", "Download", listOf("image", "video", "audio"), "Download%", section = GroupSection.SOURCE),
+    GroupSpec("download", "Download", listOf("image", "video", "audio", "file"), "Download%", section = GroupSection.SOURCE),
 
-    GroupSpec("all_media", "Semua media", listOf("image", "video", "audio"), section = GroupSection.ALL),
+    GroupSpec("all_media", "Semua media", listOf("image", "video", "audio", "file"), section = GroupSection.ALL),
     GroupSpec("all_image", "Semua gambar", listOf("image"), section = GroupSection.ALL),
     GroupSpec("all_video", "Semua video", listOf("video"), section = GroupSection.ALL),
     GroupSpec("all_audio", "Semua audio", listOf("audio"), section = GroupSection.ALL),
+    GroupSpec("all_files", "Semua dokumen & file lain", listOf("file"), section = GroupSection.ALL),
 )
 
 /** Urutan prioritas untuk sesi "Beresin 5 menit" (yang paling pasti sampah dulu). */
@@ -84,9 +97,10 @@ val QuickSessionOrder = listOf("duplicates", "near_dup", "screenrec", "screensho
 const val QUICK_SESSION_SIZE = 40
 
 enum class DupScope(val label: String, val types: List<String>) {
-    ALL("Semua", listOf("image", "video", "audio")),
+    ALL("Semua", listOf("image", "video", "audio", "file")),
     IMAGE_VIDEO("Gambar & Video", listOf("image", "video")),
     AUDIO("Audio & VN", listOf("audio")),
+    FILES("Dokumen & File", listOf("file")),
 }
 
 enum class TimeFilter(val label: String) {

@@ -137,6 +137,7 @@ fun HomeContent(
     onQuality: () -> Unit,
     onOpenTrash: () -> Unit,
     onOpenSettings: () -> Unit,
+    onRequestAllFiles: () -> Unit,
 ) {
     LazyColumn(
         modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
@@ -401,6 +402,13 @@ fun HomeContent(
                             LinearProgressIndicator(Modifier.fillMaxWidth().clip(RoundedCornerShape(4.dp)))
                         }
                     }
+
+                    if (!state.hasAllFiles) {
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        TextButton(onClick = onRequestAllFiles, modifier = Modifier.fillMaxWidth()) {
+                            Text("Izinkan akses semua file (.pdf/.docx/.zip/.apk)")
+                        }
+                    }
                 }
             }
         }
@@ -649,8 +657,8 @@ internal fun Thumb(
 ) {
     val context = LocalContext.current
     val scale by animateFloatAsState(if (selected) 0.90f else 1f, label = "thumbScale")
-    val bmp by produceState<ImageBitmap?>(null, item.uri) {
-        value = withContext(Dispatchers.IO) {
+    val bmp by produceState<ImageBitmap?>(null, item.uri, item.type) {
+        value = if (item.type == "file") null else withContext(Dispatchers.IO) {
             ThumbCache.get(context.contentResolver, item.uri, 256)
         }
     }
@@ -669,11 +677,14 @@ internal fun Thumb(
     ) {
         bmp?.let {
             Image(it, item.name, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-        } ?: Text(
-            item.type.uppercase(),
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        } ?: Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            val badge = if (item.type == "file") item.name.substringAfterLast('.', "FILE").uppercase().take(5) else item.type.uppercase()
+            Text(
+                badge,
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
         if (selected) {
             Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)))
             Surface(

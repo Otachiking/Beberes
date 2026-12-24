@@ -9,10 +9,13 @@ import androidx.compose.material.icons.rounded.BlurOn
 import androidx.compose.material.icons.rounded.ChatBubbleOutline
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.DarkMode
+import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.FileCopy
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.FolderCopy
+import androidx.compose.material.icons.rounded.FolderZip
+import androidx.compose.material.icons.rounded.InsertDriveFile
 import androidx.compose.material.icons.rounded.MonitorWeight
 import androidx.compose.material.icons.rounded.PhotoCamera
 import androidx.compose.material.icons.rounded.PhotoLibrary
@@ -145,6 +148,9 @@ fun categoryVisual(specId: String): CategoryVisual = when (specId) {
     "all_image" -> CategoryVisual(Icons.Rounded.PhotoLibrary, Color(0xFF0284C7), Color(0xFFE0F2FE))
     "all_video" -> CategoryVisual(Icons.Rounded.VideoLibrary, Color(0xFFE11D48), Color(0xFFFFE4E6))
     "all_audio" -> CategoryVisual(Icons.Rounded.Audiotrack, Color(0xFF059669), Color(0xFFD1FAE5))
+    "documents" -> CategoryVisual(Icons.Rounded.Description, Color(0xFF2563EB), Color(0xFFDBEAFE))
+    "archives" -> CategoryVisual(Icons.Rounded.FolderZip, Color(0xFFD97706), Color(0xFFFEF3C7))
+    "all_files" -> CategoryVisual(Icons.Rounded.InsertDriveFile, Color(0xFF64748B), Color(0xFFE2E8F0))
     "quick" -> CategoryVisual(Icons.Rounded.AutoAwesome, Color(0xFF0D9488), Color(0xFFCCFBF1))
     else -> CategoryVisual(Icons.Rounded.Folder, Color(0xFF475569), Color(0xFFF1F5F9))
 }

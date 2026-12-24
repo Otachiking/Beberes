@@ -13,6 +13,7 @@ import com.beberes.app.data.buildItemsQuery
 import com.beberes.app.data.buildStatQuery
 import com.beberes.app.data.DayStat
 import com.beberes.app.data.DupScanner
+import com.beberes.app.data.FileScanner
 import com.beberes.app.data.Kept
 import com.beberes.app.data.TypeStat
 import com.beberes.app.data.QualityScanner
@@ -98,11 +99,13 @@ data class HomeState(
     val blurThreshold: Float = BLUR_THRESHOLD.toFloat(),
     val darkThreshold: Float = DARK_THRESHOLD.toFloat(),
     val nearDupDistance: Int = NEAR_DUP_MAX_DISTANCE,
+    val hasAllFiles: Boolean = false,
 )
 
 class HomeViewModel(app: Application) : AndroidViewModel(app) {
     private val dao = AppDatabase.get(app).mediaDao()
     private val scanner = MediaScanner(app)
+    private val fileScanner = FileScanner()
     private val stats = Stats(app)
     private val settings = Settings(app)
     private var lastTrashed: List<MediaItemEntity> = emptyList()
@@ -137,6 +140,7 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
                 darkThreshold = settings.darkThreshold,
                 nearDupDistance = settings.nearDupDistance,
                 dupScope = settings.dupScope,
+                hasAllFiles = FileScanner.hasAllFilesAccess(),
             )
         }
     }
@@ -188,7 +192,9 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
 
     fun scan() = viewModelScope.launch {
         _state.update { it.copy(scanning = true) }
-        dao.replaceAll(scanner.scan())
+        val media = scanner.scan()
+        val files = fileScanner.scanNonMedia()
+        dao.replaceAll(media + files)
         dao.pruneHashes()
         dao.pruneKept()
         dao.pruneAnalysis()
@@ -197,6 +203,25 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
         _state.update { it.copy(scanning = false) }
         refreshCards()
         _state.value.detail?.let { reload(it) }
+    }
+
+    fun refreshAccess() = _state.update { it.copy(hasAllFiles = FileScanner.hasAllFilesAccess()) }
+
+    /** Hapus file non-media (.pdf/.docx/.zip/.apk) langsung setelah konfirmasi dialog. */
+    fun deleteFiles(items: List<MediaItemEntity>) = viewModelScope.launch {
+        val deleted = items.filter { runCatching { java.io.File(it.uri).delete() }.getOrDefault(false) }
+        if (deleted.isNotEmpty()) {
+            dao.deleteByIds(deleted.map { it.id })
+            stats.record(deleted)
+            stats.recordFreed(deleted.sumOf { it.size })
+            _state.update {
+                it.copy(message = "${deleted.size} file (${formatSize(deleted.sumOf { i -> i.size })}) dihapus")
+            }
+        } else {
+            _state.update { it.copy(message = "Gagal menghapus file. Pastikan izin akses semua file aktif.") }
+        }
+        refreshCards()
+        _state.value.detail?.let { reload(it.copy(selected = emptySet())) }
     }
 
     fun open(spec: GroupSpec) = reload(DetailState(spec))

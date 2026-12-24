@@ -108,6 +108,28 @@ fun PreviewDialog(
                     "image" -> ImagePreview(item)
                     "video" -> VideoPreview(item)
                     "audio" -> AudioPreview(item)
+                    "file" -> Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Column(
+                            Modifier.padding(24.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            Text(
+                                item.name.substringAfterLast('.', "FILE").uppercase().take(6),
+                                style = MaterialTheme.typography.headlineMedium,
+                                color = MaterialTheme.colorScheme.primary,
+                            )
+                            Text(
+                                "Tekan 'Buka di app lain' untuk membuka file ini.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
                     else -> Text("Format tidak didukung untuk preview bawaan.")
                 }
                 Text(

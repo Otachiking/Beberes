@@ -34,6 +34,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.CalendarToday
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Close
@@ -82,7 +83,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.beberes.app.data.MediaItemEntity
 import com.beberes.app.domain.BatchOptions
-import com.beberes.app.domain.DupScope
+import com.beberes.app.domain.GroupSection
 import com.beberes.app.domain.SortField
 import com.beberes.app.domain.TimeFilter
 import com.beberes.app.domain.formatSize
@@ -133,7 +134,6 @@ fun HomeContent(
     onResetKept: () -> Unit,
     onQuick: () -> Unit,
     onQuality: () -> Unit,
-    onDupScope: (DupScope) -> Unit,
     onOpenTrash: () -> Unit,
     onOpenSettings: () -> Unit,
 ) {
@@ -172,21 +172,6 @@ fun HomeContent(
             }
         }
 
-        // Hero CTA: Beresin 5 menit
-        item {
-            Button(
-                onClick = onQuick,
-                enabled = granted,
-                modifier = Modifier.fillMaxWidth().height(54.dp),
-                shape = RoundedCornerShape(16.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
-            ) {
-                Icon(Icons.Rounded.AutoAwesome, contentDescription = null, modifier = Modifier.size(20.dp))
-                Spacer(Modifier.width(8.dp))
-                Text("Beresin 5 menit", style = MaterialTheme.typography.titleMedium)
-            }
-        }
-
         // Stats + Expandable Daily History
         item {
             var showHistory by remember { mutableStateOf(false) }
@@ -203,25 +188,49 @@ fun HomeContent(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            modifier = Modifier.weight(1f),
+                        ) {
                             Box(
-                                Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.primaryContainer),
+                                Modifier.size(42.dp).clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.primaryContainer),
                                 contentAlignment = Alignment.Center,
                             ) {
-                                Text(
-                                    "${state.todayCount}",
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                    fontWeight = FontWeight.Bold,
+                                Icon(
+                                    Icons.Rounded.CalendarToday,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    modifier = Modifier.size(20.dp),
                                 )
                             }
-                            Column {
+                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 Text("Dibereskan hari ini", style = MaterialTheme.typography.titleMedium)
-                                Text(
-                                    "Total ${state.totalItems} item · ${formatSize(state.freedBytes)} bebas",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
+                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Surface(
+                                        color = MaterialTheme.colorScheme.primaryContainer,
+                                        shape = RoundedCornerShape(8.dp),
+                                    ) {
+                                        Text(
+                                            "${state.todayCount} item",
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                            fontWeight = FontWeight.SemiBold,
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                                        )
+                                    }
+                                    Surface(
+                                        color = MaterialTheme.colorScheme.surfaceVariant,
+                                        shape = RoundedCornerShape(8.dp),
+                                    ) {
+                                        Text(
+                                            formatSize(state.todayBytes),
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                                        )
+                                    }
+                                }
                             }
                         }
                         Icon(
@@ -230,6 +239,11 @@ fun HomeContent(
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
+                    Text(
+                        "Total: ${state.totalItems} item · ${formatSize(state.freedBytes)} bebas permanen",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                     AnimatedVisibility(visible = showHistory) {
                         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
@@ -241,9 +255,27 @@ fun HomeContent(
                                 )
                             } else {
                                 state.dayHistory.take(14).forEach { h ->
-                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                        Text(h.date, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                        Text("${h.count} item", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                                    Row(
+                                        Modifier.fillMaxWidth(),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Text(
+                                            if (h.consecutive) "${h.date} 🔥" else h.date,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.weight(1.3f),
+                                        )
+                                        Text(
+                                            "${h.count} item",
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.weight(0.8f),
+                                        )
+                                        Text(
+                                            formatSize(h.bytes),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
                                     }
                                 }
                             }
@@ -307,8 +339,8 @@ fun HomeContent(
                             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                         ) {
                             Icon(Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text(if (state.scanning) "Scanning..." else if (granted) "Scan ulang" else "Izin & scan")
+                            Spacer(Modifier.width(4.dp))
+                            Text(if (state.scanning) "Scan..." else if (granted) "Scan" else "Izin")
                         }
                         OutlinedButton(
                             onClick = onQuality,
@@ -318,30 +350,19 @@ fun HomeContent(
                             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                         ) {
                             Icon(Icons.Rounded.ImageSearch, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text("Analisis foto")
+                            Spacer(Modifier.width(4.dp))
+                            Text("Analisis")
                         }
-                    }
-
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text(
-                            "Scan duplikat untuk:",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        ChipRow(DupScope.entries, state.dupScope, { it.label }, onDupScope)
                         OutlinedButton(
                             onClick = onFindDup,
                             enabled = granted && state.dupProgress == null,
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier.weight(1f),
                             shape = RoundedCornerShape(12.dp),
                             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                         ) {
                             Icon(Icons.Rounded.ContentCopy, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text("Cari duplikat")
+                            Spacer(Modifier.width(4.dp))
+                            Text("Duplikat")
                         }
                     }
 
@@ -361,7 +382,22 @@ fun HomeContent(
             }
         }
 
-        // Section Header: Kartu Keputusan
+        // CTA: Beresin 5 menit tepat di atas Kategori media
+        item {
+            Button(
+                onClick = onQuick,
+                enabled = granted,
+                modifier = Modifier.fillMaxWidth().height(54.dp),
+                shape = RoundedCornerShape(16.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
+            ) {
+                Icon(Icons.Rounded.AutoAwesome, contentDescription = null, modifier = Modifier.size(20.dp))
+                Spacer(Modifier.width(8.dp))
+                Text("Beresin 5 menit", style = MaterialTheme.typography.titleMedium)
+            }
+        }
+
+        // Section Header: Kategori media
         item {
             Row(
                 Modifier.fillMaxWidth().padding(top = 4.dp),
@@ -385,7 +421,7 @@ fun HomeContent(
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Text(
-                        "Belum ada data. Tekan 'Izin & scan' untuk mulai memindai media.",
+                        "Belum ada data. Tekan 'Izin' untuk mulai memindai media.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(16.dp),
@@ -394,35 +430,50 @@ fun HomeContent(
             }
         }
 
-        items(state.cards, key = { it.spec.id }) { c ->
-            val visual = categoryVisual(c.spec.id)
-            OutlinedCard(
-                onClick = { onOpen(c) },
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(18.dp),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                colors = CardDefaults.outlinedCardColors(containerColor = MaterialTheme.colorScheme.surface),
-            ) {
-                Row(
-                    Modifier.padding(14.dp).fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    Box(
-                        Modifier.size(44.dp).clip(RoundedCornerShape(14.dp)).background(visual.bg),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(visual.icon, contentDescription = null, tint = visual.tint, modifier = Modifier.size(22.dp))
-                    }
-                    Column(Modifier.weight(1f)) {
-                        Text(c.spec.title, style = MaterialTheme.typography.titleMedium)
+        GroupSection.entries.forEach { section ->
+            val sectionCards = state.cards.filter { it.spec.section == section }
+            if (sectionCards.isNotEmpty()) {
+                item(key = "header_${section.name}") {
+                    Column(Modifier.fillMaxWidth().padding(top = 6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(
-                            "${c.count} item · ${formatSize(c.totalSize)}",
-                            style = MaterialTheme.typography.bodySmall,
+                            section.label,
+                            style = MaterialTheme.typography.labelLarge,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     }
-                    Icon(Icons.Rounded.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                items(sectionCards, key = { it.spec.id }) { c ->
+                    val visual = categoryVisual(c.spec.id)
+                    OutlinedCard(
+                        onClick = { onOpen(c) },
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(18.dp),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                        colors = CardDefaults.outlinedCardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    ) {
+                        Row(
+                            Modifier.padding(14.dp).fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            Box(
+                                Modifier.size(44.dp).clip(RoundedCornerShape(14.dp)).background(visual.bg),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(visual.icon, contentDescription = null, tint = visual.tint, modifier = Modifier.size(22.dp))
+                            }
+                            Column(Modifier.weight(1f)) {
+                                Text(c.spec.title, style = MaterialTheme.typography.titleMedium)
+                                Text(
+                                    "${c.count} item · ${formatSize(c.totalSize)}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            Icon(Icons.Rounded.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
                 }
             }
         }
@@ -573,9 +624,7 @@ internal fun Thumb(
     val scale by animateFloatAsState(if (selected) 0.90f else 1f, label = "thumbScale")
     val bmp by produceState<ImageBitmap?>(null, item.uri) {
         value = withContext(Dispatchers.IO) {
-            runCatching {
-                context.contentResolver.loadThumbnail(Uri.parse(item.uri), Size(256, 256), null).asImageBitmap()
-            }.getOrNull()
+            ThumbCache.get(context.contentResolver, item.uri, 256)
         }
     }
     Box(

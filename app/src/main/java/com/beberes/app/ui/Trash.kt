@@ -18,10 +18,12 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -33,6 +35,9 @@ import androidx.compose.material.icons.rounded.SelectAll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import com.beberes.app.domain.SortField
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -132,6 +137,7 @@ class TrashActions(
     val onClear: () -> Unit,
     val onRestore: () -> Unit,
     val onDelete: () -> Unit,
+    val onSort: (SortField) -> Unit,
 )
 
 @Composable
@@ -159,41 +165,45 @@ fun TrashContent(t: TrashState, a: TrashActions) {
                             )
                         }
                     }
-                    Surface(
-                        shape = RoundedCornerShape(14.dp),
-                        color = MaterialTheme.colorScheme.surfaceVariant,
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Text(
-                            "Item di sini belum membebaskan ruang. Android menghapusnya otomatis setelah ±30 hari. Ketuk = preview · Tahan = pilih.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(12.dp),
-                        )
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedButton(
-                            onClick = a.onSelectAll,
-                            enabled = t.items.isNotEmpty(),
-                            shape = RoundedCornerShape(12.dp),
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                        ) {
-                            Icon(Icons.Rounded.SelectAll, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text("Pilih semua")
-                        }
-                        if (t.selected.isNotEmpty()) {
-                            OutlinedButton(onClick = a.onClear, shape = RoundedCornerShape(12.dp)) {
-                                Icon(Icons.Rounded.Close, contentDescription = null, modifier = Modifier.size(16.dp))
-                                Spacer(Modifier.width(4.dp))
-                                Text("Batal")
-                            }
+                    Text(
+                        "Item di sini belum membebaskan ruang. Android menghapusnya otomatis setelah ±30 hari. Ketuk = preview · Tahan = pilih.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(12.dp),
+                    )
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(SortField.entries) { s ->
+                            val label = s.label + if (s == t.sort) (if (t.ascending) " ↑" else " ↓") else ""
+                            FilterChip(
+                                selected = s == t.sort,
+                                onClick = { a.onSort(s) },
+                                label = { Text(label, style = MaterialTheme.typography.labelMedium) },
+                                shape = RoundedCornerShape(12.dp),
+                                colors = FilterChipDefaults.filterChipColors(
+                                    selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                                    selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                ),
+                            )
                         }
                     }
                 }
             }
-            items(t.items, key = { it.id }) { item ->
+            items(t.sortedItems, key = { it.id }) { item ->
                 Thumb(item, item.id in t.selected, t.selected.isNotEmpty(), a.onPreview, a.onToggle, Modifier.animateItem())
+            }
+        }
+        // Floating pill "Pilih semua" di tengah bawah saat belum ada yang dipilih.
+        if (t.selected.isEmpty() && t.items.isNotEmpty()) {
+            Box(Modifier.fillMaxWidth().padding(bottom = 16.dp), contentAlignment = Alignment.Center) {
+                Button(
+                    onClick = a.onSelectAll,
+                    shape = CircleShape,
+                    elevation = ButtonDefaults.buttonElevation(defaultElevation = 4.dp),
+                ) {
+                    Icon(Icons.Rounded.SelectAll, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Pilih semua")
+                }
             }
         }
         AnimatedVisibility(visible = t.selected.isNotEmpty()) {

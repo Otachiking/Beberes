@@ -2,6 +2,12 @@ package com.beberes.app.domain
 
 import java.time.ZonedDateTime
 
+enum class GroupSection(val label: String) {
+    RECOMMENDED("Rekomendasi"),
+    SOURCE("Sumber folder"),
+    ALL("Semua media"),
+}
+
 /** Definisi satu "Kartu Keputusan". Murni data, dipakai untuk query Room. */
 data class GroupSpec(
     val id: String,
@@ -13,6 +19,7 @@ data class GroupSpec(
     val extraWhere: String? = null,
     /** Alasan singkat kenapa item ini disarankan dihapus. */
     val reason: String = "",
+    val section: GroupSection = GroupSection.RECOMMENDED,
 )
 
 private const val MB = 1024L * 1024
@@ -27,57 +34,59 @@ fun defaultGroups(
     darkThreshold: Double = DARK_THRESHOLD,
 ): List<GroupSpec> = listOf(
     GroupSpec(
-        "duplicates", "Duplikat exact (salinan, aslinya dipertahankan)", listOf("image", "video", "audio"),
+        "duplicates", "Duplikat exact", listOf("image", "video", "audio"),
         extraWhere = "id IN (SELECT id FROM dup_hash WHERE hash IN " +
             "(SELECT hash FROM dup_hash GROUP BY hash HAVING COUNT(*) > 1) " +
             "AND id NOT IN (SELECT MIN(id) FROM dup_hash GROUP BY hash))",
         reason = "Salinan identik dari file lain",
+        section = GroupSection.RECOMMENDED,
     ),
     GroupSpec(
-        "near_dup", "Foto mirip (terbaik dipertahankan)", listOf("image"),
+        "near_dup", "Foto mirip", listOf("image"),
         extraWhere = "id IN (SELECT id FROM near_dup WHERE isKeeper = 0)",
         reason = "Mirip dengan foto lain yang lebih tajam",
+        section = GroupSection.RECOMMENDED,
     ),
-    GroupSpec("screenshots", "Screenshot", listOf("image"), extraWhere = SCREENSHOT_SQL, reason = "Screenshot"),
+    GroupSpec("screenshots", "Screenshot", listOf("image"), extraWhere = SCREENSHOT_SQL, reason = "Screenshot", section = GroupSection.RECOMMENDED),
     GroupSpec(
         "screenrec", "Rekam layar", listOf("video"),
         extraWhere = "folder LIKE '%Screenrecord%' OR folder LIKE '%Screen record%' OR name LIKE 'Screenrecord%' OR name LIKE 'Screen_Recording%'",
         reason = "Rekaman layar",
+        section = GroupSection.RECOMMENDED,
     ),
     GroupSpec(
         "blurry", "Foto buram", listOf("image"),
         extraWhere = "id IN (SELECT id FROM analysis WHERE blur < $blurThreshold) AND NOT ($SCREENSHOT_SQL)",
         reason = "Terdeteksi buram (kurang tajam)",
+        section = GroupSection.RECOMMENDED,
     ),
     GroupSpec(
         "dark", "Foto terlalu gelap", listOf("image"),
         extraWhere = "id IN (SELECT id FROM analysis WHERE brightness < $darkThreshold) AND NOT ($SCREENSHOT_SQL)",
         reason = "Terdeteksi terlalu gelap",
+        section = GroupSection.RECOMMENDED,
     ),
-    GroupSpec("whatsapp", "WhatsApp", listOf("image", "video", "audio"), "%WhatsApp%", reason = "Media WhatsApp"),
-    GroupSpec("camera", "Kamera", listOf("image", "video"), "DCIM/Camera%"),
-    GroupSpec("download", "Download", listOf("image", "video", "audio"), "Download%"),
-    GroupSpec("big_video", "Video besar (>150 MB)", listOf("video"), minSize = 150 * MB, reason = "Video berukuran besar"),
-    GroupSpec(
-        "high_bitrate_video", "Video boros ukuran (>20 Mbps)", listOf("video"),
-        minSize = 20 * MB,
-        extraWhere = "durationMs > 0 AND (size * 8000 / durationMs) > 20000000",
-        reason = "Bitrate tinggi (ukuran besar untuk durasinya)",
-    ),
-    GroupSpec("big_any", "File besar (>15 MB)", listOf("image", "video", "audio"), minSize = 15 * MB, reason = "File berukuran besar"),
-    GroupSpec("all_image", "Semua gambar", listOf("image")),
-    GroupSpec("all_video", "Semua video", listOf("video")),
-    GroupSpec("all_audio", "Semua audio", listOf("audio")),
+    GroupSpec("big_video", "Video besar (>20 MB)", listOf("video"), minSize = 20 * MB, reason = "Video berukuran besar", section = GroupSection.RECOMMENDED),
+    GroupSpec("big_any", "File besar (>15 MB)", listOf("image", "video", "audio"), minSize = 15 * MB, reason = "File berukuran besar", section = GroupSection.RECOMMENDED),
+
+    GroupSpec("whatsapp", "WhatsApp", listOf("image", "video", "audio"), "%WhatsApp%", reason = "Media WhatsApp", section = GroupSection.SOURCE),
+    GroupSpec("camera", "Kamera", listOf("image", "video"), "DCIM/Camera%", section = GroupSection.SOURCE),
+    GroupSpec("download", "Download", listOf("image", "video", "audio"), "Download%", section = GroupSection.SOURCE),
+
+    GroupSpec("all_media", "Semua media", listOf("image", "video", "audio"), section = GroupSection.ALL),
+    GroupSpec("all_image", "Semua gambar", listOf("image"), section = GroupSection.ALL),
+    GroupSpec("all_video", "Semua video", listOf("video"), section = GroupSection.ALL),
+    GroupSpec("all_audio", "Semua audio", listOf("audio"), section = GroupSection.ALL),
 )
 
 /** Urutan prioritas untuk sesi "Beresin 5 menit" (yang paling pasti sampah dulu). */
-val QuickSessionOrder = listOf("duplicates", "near_dup", "screenrec", "screenshots", "blurry", "dark", "high_bitrate_video", "big_video")
+val QuickSessionOrder = listOf("duplicates", "near_dup", "screenrec", "screenshots", "blurry", "dark", "big_video")
 const val QUICK_SESSION_SIZE = 40
 
 enum class DupScope(val label: String, val types: List<String>) {
-    IMAGE_VIDEO("Gambar & Video (Rekomendasi)", listOf("image", "video")),
-    AUDIO("Audio & Voice note", listOf("audio")),
     ALL("Semua", listOf("image", "video", "audio")),
+    IMAGE_VIDEO("Gambar & Video", listOf("image", "video")),
+    AUDIO("Audio & VN", listOf("audio")),
 }
 
 enum class TimeFilter(val label: String) {
@@ -101,4 +110,3 @@ enum class SortField(val label: String, val column: String) {
 
 /** Pilihan batch; null = semua. */
 val BatchOptions: List<Int?> = listOf(50, 100, 500, null)
-

@@ -99,6 +99,7 @@ class MainActivity : ComponentActivity() {
                                         onSelectAll = vm::trashSelectAll, onClear = vm::trashClearSelection,
                                         onRestore = { restoreFromTrash(trashScreen.selectedItems) },
                                         onDelete = { deletePermanently(trashScreen.selectedItems) },
+                                        onSort = vm::setTrashSort,
                                     ),
                                 )
                             } else if (detail == null) {
@@ -110,7 +111,6 @@ class MainActivity : ComponentActivity() {
                                     onResetKept = vm::resetKept,
                                     onQuick = vm::quickSession,
                                     onQuality = vm::analyzeQuality,
-                                    onDupScope = vm::setDupScope,
                                     onOpenTrash = vm::openTrash,
                                     onOpenSettings = { showSettings = true },
                                 )
@@ -164,10 +164,11 @@ class MainActivity : ComponentActivity() {
                             initialBlur = state.blurThreshold,
                             initialDark = state.darkThreshold,
                             initialNearDup = state.nearDupDistance,
+                            initialDupScope = state.dupScope,
                             onDismiss = { showSettings = false },
-                            onSave = { b, d, n ->
+                            onSave = { b, d, n, scope ->
                                 showSettings = false
-                                vm.updateThresholds(b, d, n)
+                                vm.updateThresholds(b, d, n, scope)
                             },
                         )
                     }

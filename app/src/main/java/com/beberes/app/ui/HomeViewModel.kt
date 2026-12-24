@@ -54,8 +54,22 @@ data class DetailState(
     val selectedItems get() = items.filter { it.id in selected }
 }
 
-data class TrashState(val items: List<MediaItemEntity>, val selected: Set<Long> = emptySet()) {
+data class TrashState(
+    val items: List<MediaItemEntity>,
+    val selected: Set<Long> = emptySet(),
+    val sort: SortField = SortField.DATE,
+    val ascending: Boolean = false,
+) {
     val selectedItems get() = items.filter { it.id in selected }
+    val sortedItems: List<MediaItemEntity>
+        get() {
+            val base = when (sort) {
+                SortField.DATE -> items.sortedBy { it.dateTaken }
+                SortField.NAME -> items.sortedBy { it.name.lowercase() }
+                SortField.SIZE -> items.sortedBy { it.size }
+            }
+            return if (ascending) base else base.reversed()
+        }
 }
 
 data class HomeState(
@@ -63,13 +77,14 @@ data class HomeState(
     val cards: List<GroupCard> = emptyList(),
     val detail: DetailState? = null,
     val todayCount: Int = 0,
+    val todayBytes: Long = 0,
     val dayHistory: List<DayStat> = emptyList(),
     val totalItems: Int = 0,
     val totalBytes: Long = 0,
     val message: String? = null,
     val canUndo: Boolean = false,
     val dupProgress: String? = null,
-    val dupScope: DupScope = DupScope.IMAGE_VIDEO,
+    val dupScope: DupScope = DupScope.ALL,
     val qualityProgress: String? = null,
     val typeStats: List<TypeStat> = emptyList(),
     val trashCount: Int = 0,
@@ -104,13 +119,14 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
         val trashed = runCatching { scanner.scanTrashed() }.getOrDefault(emptyList())
         _state.update {
             it.copy(
-                cards = cards, todayCount = stats.today, dayHistory = stats.history(),
+                cards = cards, todayCount = stats.today, todayBytes = stats.todayBytes, dayHistory = stats.history(),
                 totalItems = stats.totalItems, totalBytes = stats.totalBytes,
                 typeStats = dao.typeStats(), trashCount = trashed.size, trashSize = trashed.sumOf { t -> t.size },
                 freedBytes = stats.freedBytes,
                 blurThreshold = settings.blurThreshold,
                 darkThreshold = settings.darkThreshold,
                 nearDupDistance = settings.nearDupDistance,
+                dupScope = settings.dupScope,
             )
         }
     }
@@ -125,6 +141,12 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
     fun toggleTrashSelect(id: Long) = trashSelection { if (id in it) it - id else it + id }
     fun trashSelectAll() = trashSelection { _ -> _state.value.trash?.items?.map { it.id }?.toSet() ?: emptySet() }
     fun trashClearSelection() = trashSelection { emptySet() }
+
+    fun setTrashSort(s: SortField) = _state.update { st ->
+        st.copy(trash = st.trash?.let {
+            if (it.sort == s) it.copy(ascending = !it.ascending) else it.copy(sort = s, ascending = s == SortField.NAME)
+        })
+    }
 
     private fun trashSelection(f: (Set<Long>) -> Set<Long>) = _state.update { s ->
         s.copy(trash = s.trash?.let { it.copy(selected = f(it.selected)) })
@@ -234,18 +256,19 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
         refreshCards()
     }
 
-    fun updateThresholds(blur: Float, dark: Float, nearDup: Int) = viewModelScope.launch {
+    fun updateThresholds(blur: Float, dark: Float, nearDup: Int, dupScope: DupScope) = viewModelScope.launch {
         val needRecluster = nearDup != settings.nearDupDistance
         settings.blurThreshold = blur
         settings.darkThreshold = dark
         settings.nearDupDistance = nearDup
+        settings.dupScope = dupScope
         if (needRecluster) {
             _state.update { it.copy(qualityProgress = "Mengelompokkan ulang foto mirip...") }
             runCatching { QualityScanner.recluster(dao, nearDup) }
             _state.update { it.copy(qualityProgress = null) }
         }
         refreshCards()
-        _state.update { it.copy(message = "Ambang diperbarui") }
+        _state.update { it.copy(message = "Pengaturan diperbarui") }
     }
 
     /** "Beresin 5 menit": antrean kecil dari grup yang paling pasti sampah, langsung masuk mode swipe. */

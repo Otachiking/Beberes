@@ -44,6 +44,7 @@ import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.FilterList
 import androidx.compose.material.icons.rounded.ImageSearch
+import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Restore
 import androidx.compose.material.icons.rounded.SelectAll
@@ -259,12 +260,25 @@ fun HomeContent(
                                         Modifier.fillMaxWidth(),
                                         verticalAlignment = Alignment.CenterVertically,
                                     ) {
-                                        Text(
-                                            if (h.consecutive) "${h.date} 🔥" else h.date,
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        Row(
                                             modifier = Modifier.weight(1.3f),
-                                        )
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                        ) {
+                                            Text(
+                                                h.date,
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            )
+                                            if (h.consecutive) {
+                                                Icon(
+                                                    Icons.Rounded.LocalFireDepartment,
+                                                    contentDescription = "Berurutan",
+                                                    tint = Color(0xFFF97316),
+                                                    modifier = Modifier.size(15.dp),
+                                                )
+                                            }
+                                        }
                                         Text(
                                             "${h.count} item",
                                             style = MaterialTheme.typography.labelMedium,
@@ -285,8 +299,8 @@ fun HomeContent(
             }
         }
 
-        // Storage Story Donut Chart
-        item { StoragePie(state.typeStats) }
+        // Storage Story Donut Chart + Sisa Ruang
+        item { StoragePie(state.typeStats, state.freeStorageBytes, state.totalStorageBytes) }
 
         // Trash Card
         item {
@@ -335,34 +349,43 @@ fun HomeContent(
                             onClick = onScan,
                             enabled = !state.scanning,
                             modifier = Modifier.weight(1f),
-                            shape = RoundedCornerShape(12.dp),
+                            shape = RoundedCornerShape(14.dp),
                             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                            contentPadding = PaddingValues(vertical = 10.dp, horizontal = 4.dp),
                         ) {
-                            Icon(Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(4.dp))
-                            Text(if (state.scanning) "Scan..." else if (granted) "Scan" else "Izin")
+                            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Icon(Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(20.dp))
+                                Text(
+                                    if (state.scanning) "Scan..." else if (granted) "Scan" else "Izin",
+                                    style = MaterialTheme.typography.labelMedium,
+                                )
+                            }
                         }
                         OutlinedButton(
                             onClick = onQuality,
                             enabled = granted && state.qualityProgress == null,
                             modifier = Modifier.weight(1f),
-                            shape = RoundedCornerShape(12.dp),
+                            shape = RoundedCornerShape(14.dp),
                             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                            contentPadding = PaddingValues(vertical = 10.dp, horizontal = 4.dp),
                         ) {
-                            Icon(Icons.Rounded.ImageSearch, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(4.dp))
-                            Text("Analisis")
+                            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Icon(Icons.Rounded.ImageSearch, contentDescription = null, modifier = Modifier.size(20.dp))
+                                Text("Analisis", style = MaterialTheme.typography.labelMedium)
+                            }
                         }
                         OutlinedButton(
                             onClick = onFindDup,
                             enabled = granted && state.dupProgress == null,
                             modifier = Modifier.weight(1f),
-                            shape = RoundedCornerShape(12.dp),
+                            shape = RoundedCornerShape(14.dp),
                             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                            contentPadding = PaddingValues(vertical = 10.dp, horizontal = 4.dp),
                         ) {
-                            Icon(Icons.Rounded.ContentCopy, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(4.dp))
-                            Text("Duplikat")
+                            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Icon(Icons.Rounded.ContentCopy, contentDescription = null, modifier = Modifier.size(20.dp))
+                                Text("Duplikat", style = MaterialTheme.typography.labelMedium)
+                            }
                         }
                     }
 
@@ -498,61 +521,65 @@ class DetailActions(
 @Composable
 fun DetailContent(d: DetailState, a: DetailActions) {
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-        LazyVerticalGrid(
-            columns = GridCells.Fixed(3),
-            modifier = Modifier.weight(1f),
-            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            item(span = { GridItemSpan(maxLineSpan) }) {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(bottom = 6.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                        IconButton(onClick = a.onBack) {
-                            Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Kembali")
+        Box(Modifier.weight(1f).fillMaxWidth()) {
+            LazyVerticalGrid(
+                columns = GridCells.Fixed(3),
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(start = 10.dp, end = 10.dp, top = 8.dp, bottom = 84.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                item(span = { GridItemSpan(maxLineSpan) }) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(bottom = 6.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                            IconButton(onClick = a.onBack) {
+                                Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Kembali")
+                            }
+                            Column(Modifier.weight(1f)) {
+                                Text(d.spec.title, style = MaterialTheme.typography.headlineSmall)
+                                Text(
+                                    "${d.items.size} dari ${d.matchCount} item · ${formatSize(d.matchSize)}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
                         }
-                        Column(Modifier.weight(1f)) {
-                            Text(d.spec.title, style = MaterialTheme.typography.headlineSmall)
+
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Icon(Icons.Rounded.FilterList, contentDescription = null, modifier = Modifier.size(15.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                             Text(
-                                "${d.items.size} dari ${d.matchCount} item · ${formatSize(d.matchSize)}",
+                                "Ketuk = preview · Tahan = pilih",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
-                    }
 
-                    if (d.items.isNotEmpty()) {
-                        Button(
-                            onClick = a.onSwipe,
-                            modifier = Modifier.fillMaxWidth().height(46.dp),
-                            shape = RoundedCornerShape(14.dp),
-                        ) {
-                            Icon(Icons.Rounded.Swipe, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(8.dp))
-                            Text("Mode swipe (${d.items.size} item)")
-                        }
-                    }
-
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Icon(Icons.Rounded.FilterList, contentDescription = null, modifier = Modifier.size(15.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text(
-                            "Ketuk = preview · Tahan = pilih",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        ChipRow(TimeFilter.entries, d.time, { it.label }, a.onTime)
+                        ChipRow(BatchOptions, d.batch, { it?.let { n -> "Top $n" } ?: "Semua" }, a.onBatch)
+                        ChipRow(
+                            SortField.entries, d.sort,
+                            { s -> s.label + if (s == d.sort) (if (d.ascending) " ↑" else " ↓") else "" },
+                            a.onSort,
                         )
                     }
-
-                    ChipRow(TimeFilter.entries, d.time, { it.label }, a.onTime)
-                    ChipRow(BatchOptions, d.batch, { it?.let { n -> "Top $n" } ?: "Semua" }, a.onBatch)
-                    ChipRow(
-                        SortField.entries, d.sort,
-                        { s -> s.label + if (s == d.sort) (if (d.ascending) " ↑" else " ↓") else "" },
-                        a.onSort,
-                    )
+                }
+                items(d.items, key = { it.id }) { item ->
+                    Thumb(item, item.id in d.selected, d.selected.isNotEmpty(), a.onPreview, a.onToggle, Modifier.animateItem())
                 }
             }
-            items(d.items, key = { it.id }) { item ->
-                Thumb(item, item.id in d.selected, d.selected.isNotEmpty(), a.onPreview, a.onToggle, Modifier.animateItem())
+
+            // Floating bottom-centered "Mode swipe" pill saat tidak dalam mode pilih.
+            if (d.items.isNotEmpty() && d.selected.isEmpty()) {
+                Button(
+                    onClick = a.onSwipe,
+                    shape = CircleShape,
+                    elevation = ButtonDefaults.buttonElevation(defaultElevation = 6.dp),
+                    modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 18.dp).height(48.dp),
+                ) {
+                    Icon(Icons.Rounded.Swipe, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text("Mode swipe (${d.items.size} item)")
+                }
             }
         }
 

@@ -137,7 +137,7 @@ fun categoryVisual(specId: String): CategoryVisual = when (specId) {
     "blurry" -> CategoryVisual(Icons.Rounded.BlurOn, Color(0xFFEA580C), Color(0xFFFFEDD5))
     "dark" -> CategoryVisual(Icons.Rounded.DarkMode, Color(0xFF475569), Color(0xFFE2E8F0))
     "big_video" -> CategoryVisual(Icons.Rounded.Videocam, Color(0xFF9333EA), Color(0xFFF3E8FF))
-    "big_any" -> CategoryVisual(Icons.Rounded.MonitorWeight, Color(0xFF0891B2), Color(0xFFCFFAFE))
+    "big_any" -> CategoryVisual(Icons.Rounded.MonitorWeight, Color(0xFF0891B2), Color(0xFFCFFAFE)) // Ganti manual di sini (mis. Icons.Rounded.Scale atau painterResource)
     "whatsapp" -> CategoryVisual(Icons.Rounded.ChatBubbleOutline, Color(0xFF16A34A), Color(0xFFDCFCE7))
     "camera" -> CategoryVisual(Icons.Rounded.PhotoCamera, Color(0xFF0D9488), Color(0xFFCCFBF1))
     "download" -> CategoryVisual(Icons.Rounded.Download, Color(0xFF4F46E5), Color(0xFFE0E7FF))

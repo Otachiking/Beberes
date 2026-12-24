@@ -47,7 +47,7 @@ fun defaultGroups(
         reason = "Mirip dengan foto lain yang lebih tajam",
         section = GroupSection.RECOMMENDED,
     ),
-    GroupSpec("screenshots", "Screenshot", listOf("image"), extraWhere = SCREENSHOT_SQL, reason = "Screenshot", section = GroupSection.RECOMMENDED),
+    GroupSpec("screenshots", "Screenshot", listOf("image"), extraWhere = SCREENSHOT_SQL, reason = "Screenshot", section = GroupSection.SOURCE),
     GroupSpec(
         "screenrec", "Rekam layar", listOf("video"),
         extraWhere = "folder LIKE '%Screenrecord%' OR folder LIKE '%Screen record%' OR name LIKE 'Screenrecord%' OR name LIKE 'Screen_Recording%'",

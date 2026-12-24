@@ -66,9 +66,9 @@ private val PieColors = mapOf(
 )
 private val TypeLabels = mapOf("image" to "Gambar", "video" to "Video", "audio" to "Audio")
 
-/** Storage Story: donut chart modern ukuran media per tipe, dengan animasi sapuan halus. */
+/** Storage Story: donut chart modern ukuran media per tipe + sisa ruang penyimpanan HP. */
 @Composable
-fun StoragePie(stats: List<TypeStat>) {
+fun StoragePie(stats: List<TypeStat>, freeBytes: Long = 0L, totalDeviceBytes: Long = 0L) {
     val total = stats.sumOf { it.totalSize }
     if (total <= 0) return
     val progress = remember { Animatable(0f) }
@@ -82,47 +82,71 @@ fun StoragePie(stats: List<TypeStat>) {
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         colors = CardDefaults.outlinedCardColors(containerColor = MaterialTheme.colorScheme.surface),
     ) {
-        Row(
-            Modifier.padding(16.dp).fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(18.dp),
-        ) {
-            Box(Modifier.size(104.dp), contentAlignment = Alignment.Center) {
-                Canvas(Modifier.size(92.dp)) {
-                    val stroke = Stroke(width = 16.dp.toPx(), cap = StrokeCap.Butt)
-                    var start = -90f
-                    stats.sortedByDescending { it.totalSize }.forEach { s ->
-                        val sweep = 360f * s.totalSize / total * progress.value
-                        drawArc(PieColors[s.type] ?: Color.Gray, start, sweep, useCenter = false, style = stroke)
-                        start += sweep
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(
+                Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(18.dp),
+            ) {
+                Box(Modifier.size(104.dp), contentAlignment = Alignment.Center) {
+                    Canvas(Modifier.size(92.dp)) {
+                        val stroke = Stroke(width = 16.dp.toPx(), cap = StrokeCap.Butt)
+                        var start = -90f
+                        stats.sortedByDescending { it.totalSize }.forEach { s ->
+                            val sweep = 360f * s.totalSize / total * progress.value
+                            drawArc(PieColors[s.type] ?: Color.Gray, start, sweep, useCenter = false, style = stroke)
+                            start += sweep
+                        }
+                    }
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(formatSize(total), style = MaterialTheme.typography.titleSmall)
+                        Text("Media", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(formatSize(total), style = MaterialTheme.typography.titleSmall)
-                    Text("Total", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("Distribusi media", style = MaterialTheme.typography.titleMedium)
+                    stats.sortedByDescending { it.totalSize }.forEach { s ->
+                        val pct = (100.0 * s.totalSize / total).toInt()
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Box(Modifier.size(10.dp).clip(CircleShape).background(PieColors[s.type] ?: Color.Gray))
+                            Text(
+                                TypeLabels[s.type] ?: s.type,
+                                style = MaterialTheme.typography.bodySmall,
+                                modifier = Modifier.weight(1f),
+                            )
+                            Text(
+                                "${formatSize(s.totalSize)} ($pct%)",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
                 }
             }
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("Distribusi media", style = MaterialTheme.typography.titleMedium)
-                stats.sortedByDescending { it.totalSize }.forEach { s ->
-                    val pct = (100.0 * s.totalSize / total).toInt()
-                    Row(
-                        Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        Box(Modifier.size(10.dp).clip(CircleShape).background(PieColors[s.type] ?: Color.Gray))
+            if (totalDeviceBytes > 0L) {
+                val usedBytes = (totalDeviceBytes - freeBytes).coerceAtLeast(0L)
+                val usedRatio = (usedBytes.toFloat() / totalDeviceBytes.toFloat()).coerceIn(0f, 1f)
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         Text(
-                            TypeLabels[s.type] ?: s.type,
-                            style = MaterialTheme.typography.bodySmall,
-                            modifier = Modifier.weight(1f),
+                            "Ruang kosong HP: ${formatSize(freeBytes)}",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.primary,
                         )
                         Text(
-                            "${formatSize(s.totalSize)} ($pct%)",
-                            style = MaterialTheme.typography.labelMedium,
+                            "dari ${formatSize(totalDeviceBytes)}",
+                            style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
+                    androidx.compose.material3.LinearProgressIndicator(
+                        progress = { usedRatio },
+                        modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(4.dp)),
+                    )
                 }
             }
         }
@@ -227,7 +251,7 @@ fun TrashContent(t: TrashState, a: TrashActions) {
                     ) {
                         Icon(Icons.Rounded.RestoreFromTrash, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(4.dp))
-                        Text("Kembalikan ${sel.size}")
+                        Text("Pulihkan ${sel.size}")
                     }
                     Button(
                         onClick = a.onDelete,

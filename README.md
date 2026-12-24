@@ -19,6 +19,7 @@ adb install -r app\build\outputs\apk\debug\app-debug.apk
 Scaffold awal: izin media, scan MediaStore ke Room, Home menampilkan statistik per tipe dan folder terbesar.
 
 ## Changelog
+- **0.12 (Sprint 12):** sisa ruang HP (StatFs) di Distribusi media, ikon api LocalFireDepartment, tombol Scan/Analisis/Duplikat 2 baris, 'Pulihkan' di Trash, Screenshot pindah ke Sumber folder, tombol 'Mode swipe' floating bottom-center. Release APK 2.18 MB (+0.00 MB).
 - **0.11 (Sprint 11):** ThumbCache in-memory (scroll mulus), scope duplikat default Semua & pindah ke menu Atur ambang, kartu hari ini pakai CalendarToday + ukuran & 🔥 hari berurutan, Trash floating 'Pilih semua' + sort, reorder Beresin 5 menit + section kategori (Rekomendasi/Sumber/Semua), ikon & label baru + tambah Semua media + Video besar >20 MB. Release APK 2.18 MB (+0.01 MB).
 - **0.10 (Sprint 10):** revamp UI modern (light/dark theme teal-slate, donut chart, pill bars, kartu ikon), Google Material Rounded Icons, font Plus Jakarta Sans (offline). Release APK 2.17 MB (+0.38 MB).
 - **0.9 (Sprint 9):** tombol 'Lihat asli' (pembanding) juga muncul di dialog preview grid + fix query SQL exactDupKeepers, tombol Trash 'Hapus permanen' -> 'Hapus', dialog 'Atur ambang deteksi' (buram/gelap/mirip dHash + recluster instan).
@@ -30,6 +31,7 @@ Scaffold awal: izin media, scan MediaStore ke Room, Home menampilkan statistik p
 - **0.3 (Sprint 3):** duplikat exact (SHA-1, cache), deteksi screenshot & rekam layar lebih akurat, mode swipe (kiri Trash, kanan Simpan), reset keputusan Simpan.
 - **0.2 (Sprint 2):** preview (ketuk), multi-select (tahan), Trash batch + Undo, statistik harian + total.
 - **0.1 (Sprint 1):** kartu grup, filter waktu, sort, batch 50/100/500/semua, thumbnail grid.
+
 
 
 

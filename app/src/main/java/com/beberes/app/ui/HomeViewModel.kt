@@ -1,6 +1,8 @@
 package com.beberes.app.ui
 
 import android.app.Application
+import android.os.Environment
+import android.os.StatFs
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.beberes.app.data.AppDatabase
@@ -90,6 +92,8 @@ data class HomeState(
     val trashCount: Int = 0,
     val trashSize: Long = 0,
     val freedBytes: Long = 0,
+    val freeStorageBytes: Long = 0,
+    val totalStorageBytes: Long = 0,
     val trash: TrashState? = null,
     val blurThreshold: Float = BLUR_THRESHOLD.toFloat(),
     val darkThreshold: Float = DARK_THRESHOLD.toFloat(),
@@ -117,12 +121,18 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
             GroupCard(g, s.count, s.totalSize)
         }.filter { it.count > 0 }.sortedByDescending { it.totalSize }
         val trashed = runCatching { scanner.scanTrashed() }.getOrDefault(emptyList())
+        val (freeStorage, totalStorage) = runCatching {
+            val statFs = StatFs(Environment.getDataDirectory().path)
+            statFs.availableBytes to statFs.totalBytes
+        }.getOrDefault(0L to 0L)
         _state.update {
             it.copy(
                 cards = cards, todayCount = stats.today, todayBytes = stats.todayBytes, dayHistory = stats.history(),
                 totalItems = stats.totalItems, totalBytes = stats.totalBytes,
                 typeStats = dao.typeStats(), trashCount = trashed.size, trashSize = trashed.sumOf { t -> t.size },
                 freedBytes = stats.freedBytes,
+                freeStorageBytes = freeStorage,
+                totalStorageBytes = totalStorage,
                 blurThreshold = settings.blurThreshold,
                 darkThreshold = settings.darkThreshold,
                 nearDupDistance = settings.nearDupDistance,

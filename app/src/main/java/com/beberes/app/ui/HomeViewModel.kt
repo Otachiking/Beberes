@@ -100,6 +100,8 @@ data class HomeState(
     val darkThreshold: Float = DARK_THRESHOLD.toFloat(),
     val nearDupDistance: Int = NEAR_DUP_MAX_DISTANCE,
     val hasAllFiles: Boolean = false,
+    val palette: AppPalette = AppPalette.OCEAN_INDIGO,
+    val themeMode: ThemeMode = ThemeMode.SYSTEM,
 )
 
 class HomeViewModel(app: Application) : AndroidViewModel(app) {
@@ -113,7 +115,9 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
     private fun currentGroups(): List<GroupSpec> =
         defaultGroups(settings.blurThreshold.toDouble(), settings.darkThreshold.toDouble())
 
-    private val _state = MutableStateFlow(HomeState())
+    private val _state = MutableStateFlow(
+        HomeState(palette = settings.palette, themeMode = settings.themeMode)
+    )
     val state: StateFlow<HomeState> = _state.asStateFlow()
 
     init { loadCards() }
@@ -141,6 +145,8 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
                 nearDupDistance = settings.nearDupDistance,
                 dupScope = settings.dupScope,
                 hasAllFiles = FileScanner.hasAllFilesAccess(),
+                palette = settings.palette,
+                themeMode = settings.themeMode,
             )
         }
     }
@@ -291,19 +297,29 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
         refreshCards()
     }
 
-    fun updateThresholds(blur: Float, dark: Float, nearDup: Int, dupScope: DupScope) = viewModelScope.launch {
+    fun updateThresholds(
+        blur: Float,
+        dark: Float,
+        nearDup: Int,
+        dupScope: DupScope,
+        palette: AppPalette,
+        themeMode: ThemeMode,
+    ) = viewModelScope.launch {
         val needRecluster = nearDup != settings.nearDupDistance
         settings.blurThreshold = blur
         settings.darkThreshold = dark
         settings.nearDupDistance = nearDup
         settings.dupScope = dupScope
+        settings.palette = palette
+        settings.themeMode = themeMode
+        _state.update { it.copy(palette = palette, themeMode = themeMode) }
         if (needRecluster) {
             _state.update { it.copy(qualityProgress = "Mengelompokkan ulang foto mirip...") }
             runCatching { QualityScanner.recluster(dao, nearDup) }
             _state.update { it.copy(qualityProgress = null) }
         }
         refreshCards()
-        _state.update { it.copy(message = "Pengaturan diperbarui") }
+        _state.update { it.copy(message = "Preferensi diperbarui") }
     }
 
     /** "Beresin 5 menit": antrean kecil dari grup yang paling pasti sampah, langsung masuk mode swipe. */

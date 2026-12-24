@@ -2,7 +2,7 @@
 
 Satu tempat buat mantau apa yang sudah beres, apa yang berikutnya, dan apa yang masuk backlog.
 
-## Selesai (v0.1 – v0.13)
+## Selesai (v0.1 – v0.14)
 - [x] **0.0 Scaffold:** Kotlin + Compose, Room, scanner `MediaStore` (image, video, audio), izin `READ_MEDIA_*`
 - [x] **0.1 Sprint 1:** Kartu Keputusan (grup), filter waktu, sort (Tanggal/Nama/Ukuran), batch 50/100/500/Semua, grid thumbnail
 - [x] **0.2 Sprint 2:** Preview, multi-select (tahan), Trash batch + Undo, statistik harian + total
@@ -17,6 +17,7 @@ Satu tempat buat mantau apa yang sudah beres, apa yang berikutnya, dan apa yang 
 - [x] **0.11 Sprint 11:** In-memory **`ThumbCache`** (scroll mulus), default scan duplikat **Semua** + pindah scope ke menu **Atur ambang**, kartu hari ini pakai `CalendarToday` + pill baru + kolom **ukuran** & **🔥** di histori hari berurutan, Trash **floating "Pilih semua"** + sort, **Beresin 5 menit** di atas Kategori media, kategori terbagi (**Rekomendasi / Sumber folder / Semua media**), ikon & label baru (`Weight`, `FolderCopy`, `VideoLibrary`, `PhotoLibrary`, `ContentCopy`, `FileCopy`), tambah **Semua media**, hapus Video boros ukuran (Video besar jadi `>20 MB`)
 - [x] **0.12 Sprint 12:** Tampilkan **ruang kosong HP** (`StatFs`) di Distribusi Media, ikon api pakai Material Icon **`LocalFireDepartment`**, tombol Scan/Analisis/Duplikat jadi **2 baris** (ikon di atas, label di bawah), `"Kembalikan"` → **`"Pulihkan"`** di Trash, **Screenshot** pindah ke **Sumber folder**, tombol **Mode swipe** jadi **floating bottom-center** di semua menu detail
 - [x] **0.13 Sprint 13:** Scan **seluruh file non-media** (`.pdf`, `.docx`, `.zip`, `.apk`, dll.) via izin opsional `MANAGE_EXTERNAL_STORAGE` (`FileScanner` + `FileProvider`), kartu **Dokumen (PDF/Office)**, **Arsip & APK**, **Semua dokumen & file lain**, duplikat & hapus aman (dialog konfirmasi untuk file non-media), Trash **"Pilih semua"** floating overlay persis seperti **Mode swipe**
+- [x] **0.14 Sprint 14:** **5 palet warna baru** (**Ocean Indigo**, **Terracotta Cream**, **Forest Sage**, **Amethyst Plum**, **Monochrome Ink**, plus **Teal Slate**) + pilihan **Mode Tampilan** (**Sistem / Terang / Gelap**) dengan **live preview instan** di menu Preferensi (`SettingsDialog`)
 
 ## Berikutnya (kandidat sprint 14+)
 - [ ] **Skor confidence numerik** per item & urutan otomatis paling yakin sampah

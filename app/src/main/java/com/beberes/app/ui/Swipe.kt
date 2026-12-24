@@ -185,7 +185,7 @@ fun SwipeContent(
                     ?: Text(item.type.uppercase(), color = Color.White)
                 val progress = (abs(offsetX.value) / threshold).coerceIn(0f, 1f)
                 if (progress > 0.02f) {
-                    val c = if (offsetX.value < 0) Color(0xFFE11D48) else Color(0xFF0D9488)
+                    val c = if (offsetX.value < 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
                     Box(
                         Modifier.fillMaxSize().background(c.copy(alpha = 0.50f * progress)),
                         contentAlignment = Alignment.Center,

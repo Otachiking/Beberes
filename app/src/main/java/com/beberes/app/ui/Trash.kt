@@ -59,13 +59,16 @@ import com.beberes.app.data.MediaItemEntity
 import com.beberes.app.data.TypeStat
 import com.beberes.app.domain.formatSize
 
-private val PieColors = mapOf(
-    "image" to Color(0xFF0D9488), // Teal
-    "video" to Color(0xFFE11D48), // Rose
-    "audio" to Color(0xFFF59E0B), // Amber
-    "file" to Color(0xFF6366F1),  // Indigo
-)
 private val TypeLabels = mapOf("image" to "Gambar", "video" to "Video", "audio" to "Audio", "file" to "Dokumen/File")
+
+@Composable
+private fun pieColor(type: String): Color = when (type) {
+    "image" -> MaterialTheme.colorScheme.primary
+    "video" -> Color(0xFFE11D48)
+    "audio" -> Color(0xFFF59E0B)
+    "file" -> Color(0xFF0EA5E9)
+    else -> Color.Gray
+}
 
 /** Storage Story: donut chart modern ukuran media per tipe + sisa ruang penyimpanan HP. */
 @Composable
@@ -84,6 +87,7 @@ fun StoragePie(stats: List<TypeStat>, freeBytes: Long = 0L, totalDeviceBytes: Lo
         colors = CardDefaults.outlinedCardColors(containerColor = MaterialTheme.colorScheme.surface),
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            val colorsByType = stats.associate { it.type to pieColor(it.type) }
             Row(
                 Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -95,7 +99,7 @@ fun StoragePie(stats: List<TypeStat>, freeBytes: Long = 0L, totalDeviceBytes: Lo
                         var start = -90f
                         stats.sortedByDescending { it.totalSize }.forEach { s ->
                             val sweep = 360f * s.totalSize / total * progress.value
-                            drawArc(PieColors[s.type] ?: Color.Gray, start, sweep, useCenter = false, style = stroke)
+                            drawArc(colorsByType[s.type] ?: Color.Gray, start, sweep, useCenter = false, style = stroke)
                             start += sweep
                         }
                     }
@@ -113,7 +117,7 @@ fun StoragePie(stats: List<TypeStat>, freeBytes: Long = 0L, totalDeviceBytes: Lo
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            Box(Modifier.size(10.dp).clip(CircleShape).background(PieColors[s.type] ?: Color.Gray))
+                            Box(Modifier.size(10.dp).clip(CircleShape).background(colorsByType[s.type] ?: Color.Gray))
                             Text(
                                 TypeLabels[s.type] ?: s.type,
                                 style = MaterialTheme.typography.bodySmall,

@@ -36,8 +36,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.core.content.ContextCompat
 import com.beberes.app.data.MediaItemEntity
+import com.beberes.app.ui.AppPalette
 import com.beberes.app.ui.BeberesTheme
 import com.beberes.app.ui.DetailActions
+import com.beberes.app.ui.ThemeMode
 import com.beberes.app.ui.DetailContent
 import com.beberes.app.ui.HomeContent
 import com.beberes.app.ui.HomeViewModel
@@ -76,9 +78,14 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
-            BeberesTheme {
+            val state by vm.state.collectAsState()
+            var previewPalette by remember { mutableStateOf<AppPalette?>(null) }
+            var previewThemeMode by remember { mutableStateOf<ThemeMode?>(null) }
+            BeberesTheme(
+                palette = previewPalette ?: state.palette,
+                themeMode = previewThemeMode ?: state.themeMode,
+            ) {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-                    val state by vm.state.collectAsState()
                     var granted by remember { mutableStateOf(hasPermission()) }
                     var previewItem by remember { mutableStateOf<MediaItemEntity?>(null) }
                     var previewBadge by remember { mutableStateOf<String?>(null) }
@@ -175,10 +182,22 @@ class MainActivity : ComponentActivity() {
                             initialDark = state.darkThreshold,
                             initialNearDup = state.nearDupDistance,
                             initialDupScope = state.dupScope,
-                            onDismiss = { showSettings = false },
-                            onSave = { b, d, n, scope ->
+                            initialPalette = state.palette,
+                            initialThemeMode = state.themeMode,
+                            onPreviewTheme = { p, m ->
+                                previewPalette = p
+                                previewThemeMode = m
+                            },
+                            onDismiss = {
+                                previewPalette = null
+                                previewThemeMode = null
                                 showSettings = false
-                                vm.updateThresholds(b, d, n, scope)
+                            },
+                            onSave = { b, d, n, scope, p, m ->
+                                previewPalette = null
+                                previewThemeMode = null
+                                showSettings = false
+                                vm.updateThresholds(b, d, n, scope, p, m)
                             },
                         )
                     }

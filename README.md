@@ -19,6 +19,7 @@ adb install -r app\build\outputs\apk\debug\app-debug.apk
 Scaffold awal: izin media, scan MediaStore ke Room, Home menampilkan statistik per tipe dan folder terbesar.
 
 ## Changelog
+- **0.14 (Sprint 14):** 5 palet warna baru (Ocean Indigo, Terracotta Cream, Forest Sage, Amethyst Plum, Monochrome Ink, plus Teal Slate) + Mode Tampilan (Sistem/Terang/Gelap) dengan live preview instan di menu Preferensi. Release APK 2.22 MB (+0.02 MB).
 - **0.13 (Sprint 13):** scan seluruh file non-media (.pdf/.docx/.zip/.apk) via izin opsional MANAGE_EXTERNAL_STORAGE (FileScanner + FileProvider), kartu Dokumen/Arsip & APK/Semua dokumen & file lain, hapus aman pakai dialog konfirmasi, Trash 'Pilih semua' floating overlay persis seperti Mode swipe. Release APK 2.20 MB (+0.02 MB).
 - **0.12 (Sprint 12):** sisa ruang HP (StatFs) di Distribusi media, ikon api LocalFireDepartment, tombol Scan/Analisis/Duplikat 2 baris, 'Pulihkan' di Trash, Screenshot pindah ke Sumber folder, tombol 'Mode swipe' floating bottom-center. Release APK 2.18 MB (+0.00 MB).
 - **0.11 (Sprint 11):** ThumbCache in-memory (scroll mulus), scope duplikat default Semua & pindah ke menu Atur ambang, kartu hari ini pakai CalendarToday + ukuran & 🔥 hari berurutan, Trash floating 'Pilih semua' + sort, reorder Beresin 5 menit + section kategori (Rekomendasi/Sumber/Semua), ikon & label baru + tambah Semua media + Video besar >20 MB. Release APK 2.18 MB (+0.01 MB).
@@ -32,6 +33,7 @@ Scaffold awal: izin media, scan MediaStore ke Room, Home menampilkan statistik p
 - **0.3 (Sprint 3):** duplikat exact (SHA-1, cache), deteksi screenshot & rekam layar lebih akurat, mode swipe (kiri Trash, kanan Simpan), reset keputusan Simpan.
 - **0.2 (Sprint 2):** preview (ketuk), multi-select (tahan), Trash batch + Undo, statistik harian + total.
 - **0.1 (Sprint 1):** kartu grup, filter waktu, sort, batch 50/100/500/semua, thumbnail grid.
+
 
 
 

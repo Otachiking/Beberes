@@ -5,8 +5,10 @@ import com.beberes.app.domain.BLUR_THRESHOLD
 import com.beberes.app.domain.DARK_THRESHOLD
 import com.beberes.app.domain.DupScope
 import com.beberes.app.domain.NEAR_DUP_MAX_DISTANCE
+import com.beberes.app.ui.AppPalette
+import com.beberes.app.ui.ThemeMode
 
-/** Pengaturan ambang deteksi & scope scan duplikat yang bisa disesuaikan user. */
+/** Pengaturan tema, palet warna, ambang deteksi & scope scan duplikat. */
 class Settings(context: Context) {
     private val prefs = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
 
@@ -28,4 +30,18 @@ class Settings(context: Context) {
             return DupScope.entries.firstOrNull { it.name == saved } ?: DupScope.ALL
         }
         set(v) = prefs.edit().putString("dup_scope", v.name).apply()
+
+    var palette: AppPalette
+        get() {
+            val saved = prefs.getString("palette", AppPalette.OCEAN_INDIGO.name)
+            return AppPalette.entries.firstOrNull { it.name == saved } ?: AppPalette.OCEAN_INDIGO
+        }
+        set(v) = prefs.edit().putString("palette", v.name).apply()
+
+    var themeMode: ThemeMode
+        get() {
+            val saved = prefs.getString("theme_mode", ThemeMode.SYSTEM.name)
+            return ThemeMode.entries.firstOrNull { it.name == saved } ?: ThemeMode.SYSTEM
+        }
+        set(v) = prefs.edit().putString("theme_mode", v.name).apply()
 }
